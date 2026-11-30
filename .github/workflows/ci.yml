@@ -16,9 +16,9 @@ jobs:
       - uses: opentofu/setup-opentofu@v2
       - name: Install butane
         run: |
-          curl -fsSLo butane https://github.com/coreos/butane/releases/download/v0.29.0/butane-x86_64-unknown-linux-gnu
-          chmod +x butane
-          sudo mv butane /usr/local/bin/
+          curl -fsSLo "$RUNNER_TEMP/butane" https://github.com/coreos/butane/releases/download/v0.29.0/butane-x86_64-unknown-linux-gnu
+          echo "53a20d820fbaa7fda4f1afd1814974badc8e448db4c151d3f1ba005dc29bc4c9  $RUNNER_TEMP/butane" | sha256sum -c -
+          sudo install -m 0755 "$RUNNER_TEMP/butane" /usr/local/bin/butane
       - run: scripts/check.sh
 
   scan:
