@@ -38,3 +38,4 @@
 - Compromised sites VM can still serve malicious content until noticed.
 - Single Proxmox host is a single point of failure and of trust.
 - Cloudflare is a trusted third party.
+- Egress allowlists for ghcr.io, Cloudflare and FCOS image hosts are IP-based on CDNs, so exfiltration to any endpoint behind the same CDN is not blocked.
