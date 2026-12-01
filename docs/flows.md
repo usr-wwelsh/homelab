@@ -11,7 +11,7 @@ Internal addresses are not in this repo. Rules reference named aliases (`adguard
 | 3 | cloudflared VM | sites VM | 80/tcp | Proxy to nginx |
 | 4 | dev machine (Tailscale subnet route) | sites VM | 22/tcp | Key-only SSH |
 | 5 | dev machine (Tailscale subnet route) | sites VM | OpenObserve UI | Local-only dashboards |
-| 6 | sites VM | ghcr.io | 443 | Image pulls |
+| 6 | sites VM | ghcr.io, docker.io | 443 | Image pulls (vitalSVG from ghcr.io, nginx from docker.io, both digest-pinned or tag-promoted) |
 | 7 | both VMs | `adguard` | 53/udp, 53/tcp | Resolution (LAN exception, this host only) |
 | 8 | sites VM | config repo host | 443 | Signed config sync |
 | 9 | sites VM | Proxmox API (`pve_host`) | 8006 | vitalSVG, PVEAuditor token only |
@@ -19,5 +19,6 @@ Internal addresses are not in this repo. Rules reference named aliases (`adguard
 | 11 | both VMs | `pve_host` | 123/udp | Time sync (chrony points at the host) |
 | 12 | both VMs | updates.coreos.fedoraproject.org | 443 | Zincati update check |
 | 13 | both VMs | FCOS image hosts | 443 | OS image download. TBD: verify on first VM with `rpm-ostree upgrade --check` |
+| 14 | cloudflared VM | docker.io | 443 | Image pull for cloudflared, digest-pinned |
 
 Explicitly denied: sites VM to cloudflared VM (any), cloudflared VM to anything else not listed, VM to LAN except #7, #9, #10, #11.
