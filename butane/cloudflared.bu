@@ -4,7 +4,41 @@ passwd:
   users:
     - name: core
       ssh_authorized_keys: []
+    - name: tunnel
+      uid: 1001
+storage:
+  files:
+    - path: /var/lib/systemd/linger/tunnel
+      contents:
+        inline: ""
+    - path: /etc/containers/systemd/users/1001/cloudflared.container
+      contents:
+        inline: |
+          [Unit]
+          Description=Cloudflare tunnel
+          After=network-online.target
+          Wants=network-online.target
+
+          [Container]
+          Image=docker.io/cloudflare/cloudflared:2026.11.2@sha256:55c7e3e8d89d5e8d20b75a82f3602cbf98e06db406e73e282073cfdc5a9a3af6
+          Exec=tunnel --no-autoupdate run
+          EnvironmentFile=/etc/cloudflared/token.env
+          ReadOnly=true
+          DropCapability=ALL
+          NoNewPrivileges=true
+
+          [Service]
+          Restart=always
+
+          [Install]
+          WantedBy=default.target
 systemd:
   units:
     - name: sshd.service
       mask: true
+    - name: multi-user.target
+      dropins:
+        - name: wants-network-online.conf
+          contents: |
+            [Unit]
+            Wants=network-online.target
