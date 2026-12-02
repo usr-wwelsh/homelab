@@ -7,6 +7,7 @@ on:
       - butane/**
       - tofu/**
       - scripts/**
+      - images/**
       - .github/workflows/**
   pull_request:
     paths: *paths
@@ -54,3 +55,24 @@ jobs:
           image: ${{ matrix.image }}
           fail-build: true
           only-fixed: true
+
+  nginx-image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - run: docker build -t ghcr.io/usr-wwelsh/sites-nginx:candidate images/nginx
+      - uses: anchore/scan-action@e1165082ffb1fe366ebaf02d8526e7c4989ea9d2
+        with:
+          image: ghcr.io/usr-wwelsh/sites-nginx:candidate
+          fail-build: true
+          only-fixed: true
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag ghcr.io/usr-wwelsh/sites-nginx:candidate "ghcr.io/usr-wwelsh/sites-nginx:${GITHUB_SHA::12}"
+          docker push "ghcr.io/usr-wwelsh/sites-nginx:${GITHUB_SHA::12}"

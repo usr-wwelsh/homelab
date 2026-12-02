@@ -46,6 +46,19 @@ grep -q "^Tmpfs=/var/cache/nginx:mode=1777$" <<<"$nginx_q" \
 grep -q "^Volume=/var/home/web/nginx/nginx.conf:/etc/nginx/nginx.conf:ro,Z$" <<<"$nginx_q" \
   || { echo "nginx quadlet must mount the web-owned config with ,Z"; fail=1; }
 
+df=images/nginx/Dockerfile
+[ -f "$df" ] || { echo "patched nginx image needs $df"; fail=1; }
+if [ -f "$df" ]; then
+  grep -qE '^FROM docker\.io/nginxinc/nginx-unprivileged:[^@ ]+@sha256:[0-9a-f]{64}$' "$df" \
+    || { echo "nginx image base must be digest-pinned"; fail=1; }
+  grep -q 'apk upgrade --no-cache' "$df" \
+    || { echo "nginx image must apply Alpine security updates"; fail=1; }
+  [ "$(grep -E '^USER ' "$df" | tail -1)" = "USER 101" ] \
+    || { echo "nginx image must end as unprivileged user 101"; fail=1; }
+fi
+grep -q 'images/nginx' .github/workflows/*.yml \
+  || { echo "CI must build and scan the patched nginx image"; fail=1; }
+
 has_file "$sites" /etc/sysctl.d/90-unprivileged-ports.conf \
   && { echo "sites VM must not lower ip_unprivileged_port_start; publish on 8080"; fail=1; }
 file_body "$sites" /etc/containers/systemd/users/1001/sites.pod | grep -q '^PublishPort=8080:8080$' \
