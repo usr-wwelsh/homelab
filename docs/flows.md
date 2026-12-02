@@ -8,7 +8,7 @@ Internal addresses are not in this repo. Rules reference named aliases (`adguard
 |---|---|---|---|---|
 | 1 | Internet | Cloudflare edge | 443 | Public entry |
 | 2 | cloudflared VM | Cloudflare edge | 7844/udp, 7844/tcp | Tunnel (QUIC, http2 fallback) |
-| 3 | cloudflared VM | sites VM | 80/tcp | Proxy to nginx |
+| 3 | cloudflared VM | sites VM | 8080/tcp | Proxy to nginx |
 | 4 | dev machine (Tailscale subnet route) | sites VM | 22/tcp | Key-only SSH |
 | 5 | dev machine (Tailscale subnet route) | sites VM | OpenObserve UI | Local-only dashboards |
 | 6 | sites VM | ghcr.io, docker.io | 443 | Image pulls (vitalSVG from ghcr.io, nginx from docker.io, both digest-pinned or tag-promoted) |

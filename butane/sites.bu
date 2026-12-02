@@ -17,10 +17,6 @@ storage:
         name: web
       mode: 0755
   files:
-    - path: /etc/sysctl.d/90-unprivileged-ports.conf
-      contents:
-        inline: |
-          net.ipv4.ip_unprivileged_port_start=80
     - path: /var/lib/systemd/linger/web
       contents:
         inline: ""
@@ -37,7 +33,7 @@ storage:
         inline: |
           [Pod]
           PodName=sites
-          PublishPort=80:8080
+          PublishPort=8080:8080
     - path: /etc/containers/systemd/users/1001/nginx.container
       contents:
         inline: |

@@ -20,7 +20,7 @@
 | Boundary | Control |
 |---|---|
 | Internet to cloudflared VM | Cloudflare edge filtering, tunnel only, no inbound ports |
-| cloudflared VM to sites VM | Port 80 only, nginx rate limits, Suricata mirror |
+| cloudflared VM to sites VM | Port 8080 only, nginx rate limits, Suricata mirror |
 | Container to host | Rootless podman, SELinux, auditd |
 | VM to Proxmox host | Separate kernel (the reason for moving off LXC) |
 | VM to LAN | Default-deny egress allowlist |
