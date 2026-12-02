@@ -41,6 +41,8 @@ for q in nginx vitalsvg; do
     || { echo "$q must join sites.pod"; fail=1; }
 done
 nginx_q=$(file_body "$sites" /etc/containers/systemd/users/1001/nginx.container)
+grep -qE '^Image=ghcr\.io/usr-wwelsh/sites-nginx@sha256:[0-9a-f]{64}$' <<<"$nginx_q" \
+  || { echo "nginx quadlet must run the patched ghcr image pinned by digest"; fail=1; }
 grep -q "^Tmpfs=/var/cache/nginx:mode=1777$" <<<"$nginx_q" \
   || { echo "read-only nginx needs a tmpfs at /var/cache/nginx"; fail=1; }
 grep -q "^Volume=/var/home/web/nginx/nginx.conf:/etc/nginx/nginx.conf:ro,Z$" <<<"$nginx_q" \
