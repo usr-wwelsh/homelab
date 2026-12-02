@@ -68,6 +68,10 @@ if git grep -nIE '(eyJ[A-Za-z0-9_-]{20,}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-
   echo "secret or private address committed"; fail=1
 fi
 
+if grep -hE '^\s*-?\s*uses:' .github/workflows/*.yml | grep -vqE 'uses: [^@ ]+@[0-9a-f]{40}( |$)'; then
+  echo "workflow actions must be pinned to a full commit SHA"; fail=1
+fi
+
 tofu -chdir=tofu fmt -check -recursive || fail=1
 tofu -chdir=tofu init -backend=false -input=false >/dev/null
 tofu -chdir=tofu validate || fail=1
