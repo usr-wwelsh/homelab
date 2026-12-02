@@ -18,8 +18,8 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: opentofu/setup-opentofu@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4
       - name: Install butane
         run: |
           curl -fsSLo "$RUNNER_TEMP/butane" https://github.com/coreos/butane/releases/download/v0.29.0/butane-x86_64-unknown-linux-gnu
@@ -27,12 +27,29 @@ jobs:
           sudo install -m 0755 "$RUNNER_TEMP/butane" /usr/local/bin/butane
       - run: scripts/check.sh
 
-  scan:
+  images:
     runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.list.outputs.matrix }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: anchore/sbom-action@v0
-      - uses: anchore/scan-action@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - id: list
+        run: |
+          images=$(grep -hoE '^\s*Image=\S+' butane/*.bu | sed -E 's/^\s*Image=//' | sort -u | jq -R . | jq -sc .)
+          echo "matrix=$images" >> "$GITHUB_OUTPUT"
+
+  scan:
+    needs: images
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.images.outputs.matrix) }}
+    steps:
+      - uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610
         with:
-          path: .
+          image: ${{ matrix.image }}
+      - uses: anchore/scan-action@e1165082ffb1fe366ebaf02d8526e7c4989ea9d2
+        with:
+          image: ${{ matrix.image }}
           fail-build: true
