@@ -6,4 +6,5 @@
 *.ign
 *.key
 *.pem
+!butane/files/pve-root-ca.pem
 .env
