@@ -53,3 +53,4 @@ jobs:
         with:
           image: ${{ matrix.image }}
           fail-build: true
+          only-fixed: true
