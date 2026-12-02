@@ -46,6 +46,11 @@ grep -q "^Tmpfs=/var/cache/nginx:mode=1777$" <<<"$nginx_q" \
 grep -q "^Volume=/var/home/web/nginx/nginx.conf:/etc/nginx/nginx.conf:ro,Z$" <<<"$nginx_q" \
   || { echo "nginx quadlet must mount the web-owned config with ,Z"; fail=1; }
 
+has_file "$sites" /etc/sysctl.d/90-unprivileged-ports.conf \
+  && { echo "sites VM must not lower ip_unprivileged_port_start; publish on 8080"; fail=1; }
+file_body "$sites" /etc/containers/systemd/users/1001/sites.pod | grep -q '^PublishPort=8080:8080$' \
+  || { echo "sites pod must publish 8080:8080"; fail=1; }
+
 jq -e '.systemd.units[]? | select(.name == "sshd.service" and .mask == true)' <<<"$sites" >/dev/null \
   && { echo "sites VM must keep sshd"; fail=1; }
 
