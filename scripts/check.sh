@@ -51,6 +51,16 @@ has_file "$sites" /etc/sysctl.d/90-unprivileged-ports.conf \
 file_body "$sites" /etc/containers/systemd/users/1001/sites.pod | grep -q '^PublishPort=8080:8080$' \
   || { echo "sites pod must publish 8080:8080"; fail=1; }
 
+vq=$(file_body "$sites" /etc/containers/systemd/users/1001/vitalsvg.container)
+grep -q '^Environment=SSL_CERT_FILE=/etc/pve-ca.pem$' <<<"$vq" \
+  || { echo "vitalsvg must verify Proxmox TLS against the pinned CA"; fail=1; }
+grep -q '^Volume=/var/home/web/pve-root-ca.pem:/etc/pve-ca.pem:ro,Z$' <<<"$vq" \
+  || { echo "vitalsvg must mount the pinned CA read-only"; fail=1; }
+grep -q 'SKIP_TLS=true' <<<"$vq" \
+  && { echo "vitalsvg must not skip TLS verification"; fail=1; }
+has_file "$sites" /var/home/web/pve-root-ca.pem \
+  || { echo "sites VM must ship the pinned Proxmox CA"; fail=1; }
+
 jq -e '.systemd.units[]? | select(.name == "sshd.service" and .mask == true)' <<<"$sites" >/dev/null \
   && { echo "sites VM must keep sshd"; fail=1; }
 
