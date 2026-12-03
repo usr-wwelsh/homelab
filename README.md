@@ -5,7 +5,7 @@
 
 Hardened, declarative hosting for public sites on a Proxmox homelab. Public workloads run in their own Fedora CoreOS VMs instead of sharing the host kernel through LXCs. Everything is code: OpenTofu provisions, Butane/Ignition configures, rootless podman quadlets run the services.
 
-Status: both VMs are built from this repo and rebuild from nothing with one command. Public sites are still on the old LXCs until the remaining services are ready.
+Status: both VMs are built from this repo and rebuild from nothing with one command; config and app updates then roll out without a rebuild. Public sites are still on the old LXCs until the remaining services are ready.
 
 ## Traffic path
 
@@ -23,7 +23,7 @@ flowchart TD
   end
   DEV[dev machine] -->|Tailscale, key-only SSH| SITES
   DEV -->|tofu + sops deploy| PVE
-  GH[(ghcr.io)] -->|digest-pinned pulls| SITES
+  GH[(GitHub + ghcr.io)] -->|signed config sync, stable and digest-pinned images| SITES
   classDef edge fill:#1a1a1a,color:#fff,stroke:#888
   class CF,U edge
 ```
@@ -34,7 +34,8 @@ flowchart TD
 - Minimal attack surface: immutable OS, rootless containers, no orchestrator, no EDR agent
 - Default-deny network: Proxmox firewall rules kept in OpenTofu, allowlisted egress
 - No standing credentials: VMs are built only from the dev machine; secrets are committed only as sops + age ciphertext
-- Signed config: VMs pull the repo and verify the commit's SSH signature before applying
+- Signed config: VMs pull the repo and verify the commit's SSH signature before applying, with rollback on failure
+- Tag-to-deploy apps: a git tag builds, scans and publishes `:stable` to ghcr, and the VM auto-updates to it
 - Tamper-resistant evidence: host audit logs pushed one-way to a separate box
 
 ## Layout
