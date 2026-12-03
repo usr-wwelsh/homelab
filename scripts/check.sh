@@ -324,11 +324,14 @@ grep -q 'VITALSVG_PROXMOX_TOKEN_SECRET' "$stub/log" \
 : >"$stub/log"; deploy scripts/deploy.sh cloudflared >/dev/null 2>&1 || true
 grep -q 'qm set 201 --args' "$stub/log" || { echo "deploy must attach cloudflared.ign to VM 201"; fail=1; }
 grep -q -- '--hookscript' "$stub/log" && { echo "only the sites VM gets the mirror hookscript"; fail=1; }
+grep -q 'suricata-mirror.sh 202 post-start' "$stub/log" && { echo "only the sites deploy re-runs the mirror hook"; fail=1; }
 [[ $ign_before == "$(ign_list)" ]] || { echo "deploy must not leave ignition files on the dev machine"; fail=1; }
 : >"$stub/log"; STUB_STATUS=running deploy scripts/deploy.sh sites >/dev/null 2>&1 || true
 grep -qE 'qm start|cat > /run/' "$stub/log" && { echo "deploy must not touch a VM that is not stopped"; fail=1; }
 grep -q -- '--hookscript local:snippets/suricata-mirror.sh' "$stub/log" \
   || { echo "deploy must still attach the hookscript to a running sites VM, it applies at the next start"; fail=1; }
+grep -q 'suricata-mirror.sh 202 post-start' "$stub/log" \
+  || { echo "deploy must re-run the mirror hook for a running sites VM, a live NIC change wipes the tc rules and no hook phase fires"; fail=1; }
 deploy scripts/deploy.sh bogus >/dev/null 2>&1 && { echo "deploy must reject unknown targets"; fail=1; }
 cat >"$stub/sops" <<'EOF'
 #!/usr/bin/env bash

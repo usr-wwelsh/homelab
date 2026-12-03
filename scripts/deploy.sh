@@ -25,7 +25,7 @@ for name in "${names[@]}"; do
   id=${vmid[$name]}
   snippet=/run/deploy-$name.ign
   if [[ $name == sites ]]; then
-    sshc "root@$host" "cat > /var/lib/vz/snippets/suricata-mirror.sh && chmod 755 /var/lib/vz/snippets/suricata-mirror.sh && qm set $id --hookscript local:snippets/suricata-mirror.sh" <proxmox/hookscripts/suricata-mirror.sh
+    sshc "root@$host" "cat > /var/lib/vz/snippets/suricata-mirror.sh && chmod 755 /var/lib/vz/snippets/suricata-mirror.sh && qm set $id --hookscript local:snippets/suricata-mirror.sh && /var/lib/vz/snippets/suricata-mirror.sh $id post-start" <proxmox/hookscripts/suricata-mirror.sh
   fi
   status=$(sshc -n "root@$host" "qm status $id")
   if [[ $status != "status: stopped" ]]; then
