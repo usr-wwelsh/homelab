@@ -128,6 +128,13 @@ grep -q '^AutoUpdate=registry$' <<<"$(file_body "$sites" /etc/containers/systemd
 grep -qE '^Image=ghcr\.io/usr-wwelsh/vitalsvg:stable$' <<<"$(file_body "$sites" /etc/containers/systemd/users/1001/vitalsvg.container)" \
   || { echo "vitalsvg must follow the stable tag"; fail=1; }
 scripts/test-sync.sh || fail=1
+scripts/test-mirror.sh || fail=1
+grep -q 'proxmox/hookscripts/suricata-mirror.sh' scripts/deploy.sh \
+  || { echo "deploy.sh must ship the mirror hookscript to the Proxmox snippets dir"; fail=1; }
+grep -q -- '--hookscript local:snippets/suricata-mirror.sh' scripts/deploy.sh \
+  || { echo "deploy.sh must attach the mirror hookscript to the sites VM, a rebuilt VM loses it"; fail=1; }
+awk '/--hookscript/{h=NR} /qm start/{s=NR} END{exit !(h && s && h<s)}' scripts/deploy.sh \
+  || { echo "hookscript must be attached before qm start or the first post-start never fires"; fail=1; }
 
 wf=.github/workflows/app-release.yml
 [ -f "$wf" ] || { echo "reusable app release workflow missing"; fail=1; }
@@ -309,14 +316,19 @@ grep -q "qm set 202 --args '-fw_cfg name=opt/com.coreos/config,file=/run/deploy-
   || { echo "deploy must share one ssh connection so the password is asked once"; fail=1; }
 grep -q "trap 'rm -f /run/deploy-sites.ign' EXIT" "$stub/log" \
   || { echo "deploy must delete the snippet on any exit, including a dropped connection"; fail=1; }
-grep -q '/var/lib/vz' "$stub/log" && { echo "deploy must keep plaintext ignition off disk"; fail=1; }
+grep -qE '/var/lib/vz[^ ]*\.ign' "$stub/log" && { echo "deploy must keep plaintext ignition off disk"; fail=1; }
+awk '/--hookscript/{h=NR} /qm start 202/{s=NR} END{exit !(h && s && h<s)}' "$stub/log" \
+  || { echo "deploy must attach the hookscript to VM 202 before it starts"; fail=1; }
 grep -q 'VITALSVG_PROXMOX_TOKEN_SECRET' "$stub/log" \
   || { echo "deploy must stream the rendered ignition to the host"; fail=1; }
 : >"$stub/log"; deploy scripts/deploy.sh cloudflared >/dev/null 2>&1 || true
 grep -q 'qm set 201 --args' "$stub/log" || { echo "deploy must attach cloudflared.ign to VM 201"; fail=1; }
+grep -q -- '--hookscript' "$stub/log" && { echo "only the sites VM gets the mirror hookscript"; fail=1; }
 [[ $ign_before == "$(ign_list)" ]] || { echo "deploy must not leave ignition files on the dev machine"; fail=1; }
 : >"$stub/log"; STUB_STATUS=running deploy scripts/deploy.sh sites >/dev/null 2>&1 || true
-grep -qE 'qm start|cat >' "$stub/log" && { echo "deploy must not touch a VM that is not stopped"; fail=1; }
+grep -qE 'qm start|cat > /run/' "$stub/log" && { echo "deploy must not touch a VM that is not stopped"; fail=1; }
+grep -q -- '--hookscript local:snippets/suricata-mirror.sh' "$stub/log" \
+  || { echo "deploy must still attach the hookscript to a running sites VM, it applies at the next start"; fail=1; }
 deploy scripts/deploy.sh bogus >/dev/null 2>&1 && { echo "deploy must reject unknown targets"; fail=1; }
 cat >"$stub/sops" <<'EOF'
 #!/usr/bin/env bash
