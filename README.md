@@ -9,12 +9,6 @@ Status: both VMs are built from this repo and rebuild from nothing with one comm
 
 ## Traffic path
 
-```
-Cloudflare -> cloudflared VM (1 GB, no sshd) -> sites VM (6 GB): nginx -> containers
-                                                    |
-                     Suricata (CT107) <- tc mirror of the plaintext hop
-```
-
 ```mermaid
 flowchart TD
   U([Internet]) -->|443| CF[Cloudflare edge]
