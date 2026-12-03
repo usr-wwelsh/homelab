@@ -6,12 +6,15 @@ cd "$(dirname "$0")/.."
 : "${PVE_TOKEN_SECRET:?set PVE_TOKEN_SECRET}"
 : "${OMNIMUX_JWT_SECRET:?set OMNIMUX_JWT_SECRET}"
 : "${SITES_SSH_HOST_KEY:?set SITES_SSH_HOST_KEY}"
+: "${OPENOBSERVE_ROOT_PASSWORD:?set OPENOBSERVE_ROOT_PASSWORD}"
 [[ $PVE_HOST =~ ^[A-Za-z0-9._:-]+$ ]] || { echo "PVE_HOST has unexpected characters" >&2; exit 1; }
 [[ $PVE_TOKEN_ID =~ ^[A-Za-z0-9@!._-]+$ ]] || { echo "PVE_TOKEN_ID has unexpected characters" >&2; exit 1; }
 [[ $PVE_TOKEN_SECRET =~ ^[A-Za-z0-9-]+$ ]] || { echo "PVE_TOKEN_SECRET has unexpected characters" >&2; exit 1; }
 [[ $OMNIMUX_JWT_SECRET =~ ^[0-9a-f]{64}$ ]] || { echo "OMNIMUX_JWT_SECRET must be 64 hex chars" >&2; exit 1; }
 [[ $SITES_SSH_HOST_KEY =~ ^[A-Za-z0-9+/]{200,}={0,2}$ ]] || { echo "SITES_SSH_HOST_KEY must be the base64 of the private key file on one line" >&2; exit 1; }
-export PVE_HOST PVE_TOKEN_ID PVE_TOKEN_SECRET OMNIMUX_JWT_SECRET SITES_SSH_HOST_KEY
+p=$OPENOBSERVE_ROOT_PASSWORD
+[[ $p =~ ^[A-Za-z0-9._!@%^*+=-]{12,128}$ && $p =~ [a-z] && $p =~ [A-Z] && $p =~ [0-9] && $p =~ [._!@%^*+=-] ]] || { echo "OPENOBSERVE_ROOT_PASSWORD must be 12-128 chars from A-Za-z0-9._!@%^*+=- with a lowercase, uppercase, digit and special" >&2; exit 1; }
+export PVE_HOST PVE_TOKEN_ID PVE_TOKEN_SECRET OMNIMUX_JWT_SECRET SITES_SSH_HOST_KEY OPENOBSERVE_ROOT_PASSWORD
 butane --strict --files-dir butane butane/sites.bu | jq '.storage.files += [{
   path: "/etc/vitalsvg/pve.env",
   mode: 256,
@@ -22,6 +25,11 @@ butane --strict --files-dir butane butane/sites.bu | jq '.storage.files += [{
   mode: 256,
   user: {name: "web"},
   contents: {source: ("data:," + ("JWT_SECRET=" + env.OMNIMUX_JWT_SECRET + "\n" | @uri))}
+}, {
+  path: "/etc/openobserve/root.env",
+  mode: 256,
+  user: {name: "web"},
+  contents: {source: ("data:," + ("ZO_ROOT_USER_PASSWORD=" + env.OPENOBSERVE_ROOT_PASSWORD + "\n" | @uri))}
 }, {
   path: "/etc/ssh/ssh_host_ed25519_key",
   mode: 384,

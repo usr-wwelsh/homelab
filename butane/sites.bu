@@ -16,6 +16,12 @@ storage:
       wipe_filesystem: false
       path: /var/mnt/music
       with_mount_unit: true
+    - device: /dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-scsi2
+      format: ext4
+      label: o2data
+      wipe_filesystem: false
+      path: /var/mnt/o2
+      with_mount_unit: true
   directories:
     - path: /var/mnt/music
       user:
@@ -35,6 +41,18 @@ storage:
       group:
         name: web
       mode: 0755
+    - path: /var/mnt/o2
+      user:
+        name: web
+      group:
+        name: web
+      mode: 0755
+    - path: /var/mnt/o2/openobserve
+      user:
+        name: web
+      group:
+        name: web
+      mode: 0755
     - path: /var/mnt/music/omnimux
       user:
         name: web
@@ -48,6 +66,20 @@ storage:
         name: web
       mode: 0755
   files:
+    - path: /etc/zincati/config.d/55-update-window.toml
+      mode: 0644
+      contents:
+        inline: |
+          [updates]
+          strategy = "periodic"
+
+          [updates.periodic]
+          time_zone = "UTC"
+
+          [[updates.periodic.window]]
+          days = [ "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" ]
+          start_time = "01:00"
+          length_minutes = 60
     - path: /var/lib/systemd/linger/web
       contents:
         inline: ""
@@ -97,6 +129,9 @@ storage:
     - path: /etc/containers/systemd/users/1001/omnimux-web.container
       contents:
         local: files/sites/quadlets/omnimux-web.container
+    - path: /etc/containers/systemd/users/1001/openobserve.container
+      contents:
+        local: files/sites/quadlets/openobserve.container
     - path: /usr/local/bin/homelab-sync
       mode: 0755
       contents:

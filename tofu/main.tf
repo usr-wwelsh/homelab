@@ -92,6 +92,16 @@ resource "proxmox_virtual_environment_vm" "sites" {
     backup            = false
   }
 
+  disk {
+    datastore_id      = "local-lvm"
+    interface         = "scsi2"
+    path_in_datastore = "vm-9998-disk-0"
+    size              = 16
+    file_format       = "raw"
+    discard           = "on"
+    backup            = false
+  }
+
   lifecycle {
     ignore_changes = [kvm_arguments, started, hook_script_file_id]
   }

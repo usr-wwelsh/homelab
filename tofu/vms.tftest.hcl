@@ -77,3 +77,15 @@ run "sites_mounts_the_hand_made_music_volume" {
     error_message = "sites must attach the hand-made vm-9999-disk-0 as scsi1 with discard on and out of Proxmox backups, never import or create it"
   }
 }
+
+run "sites_mounts_the_hand_made_openobserve_volume" {
+  command = plan
+
+  assert {
+    condition = length([
+      for d in proxmox_virtual_environment_vm.sites.disk :
+      d if d.interface == "scsi2" && d.path_in_datastore == "vm-9998-disk-0" && d.datastore_id == "local-lvm" && d.size == 16 && d.discard == "on" && d.backup == false && d.import_from == null
+    ]) == 1
+    error_message = "sites must attach the hand-made vm-9998-disk-0 as scsi2, 16 GB, discard on and out of Proxmox backups, so logs never share the root disk and survive a VM replace"
+  }
+}

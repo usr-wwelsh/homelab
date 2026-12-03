@@ -68,6 +68,14 @@ resource "proxmox_virtual_environment_firewall_rules" "sites" {
     comment = "flows 4: dev machine ssh"
   }
   rule {
+    type    = "in"
+    action  = "ACCEPT"
+    proto   = "tcp"
+    dport   = "5080"
+    source  = var.dev_machine_ip
+    comment = "flows 5: dev machine openobserve ui"
+  }
+  rule {
     type    = "out"
     action  = "ACCEPT"
     proto   = "udp"

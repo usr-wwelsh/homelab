@@ -8,6 +8,20 @@ passwd:
       uid: 1001
 storage:
   files:
+    - path: /etc/zincati/config.d/55-update-window.toml
+      mode: 0644
+      contents:
+        inline: |
+          [updates]
+          strategy = "periodic"
+
+          [updates.periodic]
+          time_zone = "UTC"
+
+          [[updates.periodic.window]]
+          days = [ "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" ]
+          start_time = "01:00"
+          length_minutes = 60
     - path: /var/lib/systemd/linger/tunnel
       contents:
         inline: ""

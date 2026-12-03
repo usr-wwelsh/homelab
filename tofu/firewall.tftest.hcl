@@ -35,12 +35,12 @@ run "both_vms_deny_by_default_in_both_directions" {
   }
 }
 
-run "sites_accepts_only_cloudflared_on_8080_and_the_dev_machine_on_22" {
+run "sites_accepts_only_cloudflared_on_8080_and_the_dev_machine_on_22_and_5080" {
   command = plan
 
   assert {
-    condition     = length([for r in proxmox_virtual_environment_firewall_rules.sites.rule : r if r.type == "in"]) == 2
-    error_message = "sites must have exactly two inbound rules"
+    condition     = length([for r in proxmox_virtual_environment_firewall_rules.sites.rule : r if r.type == "in"]) == 3
+    error_message = "sites must have exactly three inbound rules"
   }
   assert {
     condition     = length([for r in proxmox_virtual_environment_firewall_rules.sites.rule : r if r.type == "in" && r.action == "ACCEPT" && r.proto == "tcp" && r.dport == "8080" && r.source == var.cloudflared_ip]) == 1
@@ -49,6 +49,10 @@ run "sites_accepts_only_cloudflared_on_8080_and_the_dev_machine_on_22" {
   assert {
     condition     = length([for r in proxmox_virtual_environment_firewall_rules.sites.rule : r if r.type == "in" && r.action == "ACCEPT" && r.proto == "tcp" && r.dport == "22" && r.source == var.dev_machine_ip]) == 1
     error_message = "sites must accept 22/tcp from the dev machine only (flows row 4)"
+  }
+  assert {
+    condition     = length([for r in proxmox_virtual_environment_firewall_rules.sites.rule : r if r.type == "in" && r.action == "ACCEPT" && r.proto == "tcp" && r.dport == "5080" && r.source == var.dev_machine_ip]) == 1
+    error_message = "sites must accept the OpenObserve UI on 5080/tcp from the dev machine only (flows row 5)"
   }
 }
 

@@ -155,6 +155,16 @@ grep -E "^\s+- if: .*github.ref == 'refs/heads/main'" <<<"$bi" | grep -q "steps.
   || { echo "an unchanged image must skip build, scan and publish on push"; fail=1; }
 grep -qF '[[ $GITHUB_EVENT_NAME != push ]]' <<<"$bi" \
   || { echo "pull requests and the weekly schedule must still build and scan every image"; fail=1; }
+butane --strict --files-dir butane butane/sites.bu | jq -e '.storage.filesystems[] | select(.path == "/var/mnt/o2" and .label == "o2data" and .wipeFilesystem == false and .device == "/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-scsi2")' >/dev/null \
+  || { echo "sites must mount the OpenObserve data disk (scsi2) at /var/mnt/o2 without wiping it"; fail=1; }
+for bu in butane/sites.bu butane/cloudflared.bu; do
+  grep -q 'path: /etc/zincati/config.d/55-update-window.toml' "$bu" && grep -q 'strategy = "periodic"' "$bu" && grep -q 'start_time = "01:00"' "$bu" \
+    || { echo "$bu must confine Zincati reboots to the 01:00 UTC window, immediate would reboot the public sites at any hour"; fail=1; }
+done
+grep -q '^OnCalendar=' proxmox/systemd/pct-fstrim.timer && grep -q '^Persistent=true' proxmox/systemd/pct-fstrim.timer \
+  || { echo "pct-fstrim.timer must run on a schedule and catch up after downtime"; fail=1; }
+grep -q 'pct fstrim' proxmox/systemd/pct-fstrim.service \
+  || { echo "pct-fstrim.service must trim containers with pct fstrim"; fail=1; }
 grep -q 'proxmox/hookscripts/suricata-mirror.sh' scripts/deploy.sh \
   || { echo "deploy.sh must ship the mirror hookscript to the Proxmox snippets dir"; fail=1; }
 grep -q -- '--hookscript local:snippets/suricata-mirror.sh' scripts/deploy.sh \
@@ -231,6 +241,16 @@ grep -q '^AutoUpdate=registry$' <<<"$wq" \
 for k in Pod=sites.pod ReadOnly=true NoNewPrivileges=true DropCapability=ALL; do
   grep -q "^$k$" <<<"$wq" || { echo "omnimux-web must set $k"; fail=1; }
 done
+oq=$(file_body "$sites" /etc/containers/systemd/users/1001/openobserve.container 2>/dev/null || true)
+for k in Pod=sites.pod DropCapability=ALL NoNewPrivileges=true ReadOnly=true Environment=ZO_DATA_DIR=/data Environment=ZO_TELEMETRY=false Environment=ZO_COMPACT_DATA_RETENTION_DAYS=14 EnvironmentFile=/etc/openobserve/root.env Volume=/var/mnt/o2/openobserve:/data:Z; do
+  grep -qxF "$k" <<<"$oq" || { echo "openobserve.container must set $k"; fail=1; }
+done
+grep -qE '^Image=docker\.io/openobserve/openobserve:v[0-9.]+@sha256:[0-9a-f]{64}$' <<<"$oq" \
+  || { echo "openobserve must be pinned by version and digest"; fail=1; }
+grep -qE '^Environment=ZO_ROOT_USER_PASSWORD' <<<"$oq" \
+  && { echo "the OpenObserve root password must come from the rendered env file, never the quadlet"; fail=1; }
+file_body "$sites" /etc/containers/systemd/users/1001/sites.pod | grep -qx 'PublishPort=5080:5080' \
+  || { echo "sites.pod must publish the OpenObserve UI on 5080, the firewall limits it to the dev machine"; fail=1; }
 file_body "$sites" /etc/containers/systemd/users/1001/sites.pod | grep -q '^AddHost=omnimux-api:127.0.0.1$' \
   || { echo "sites pod must resolve omnimux-api to localhost for the web image's proxy_pass"; fail=1; }
 ngx=$(file_body "$sites" /var/home/web/nginx/nginx.conf)
@@ -275,7 +295,7 @@ jq -e '.systemd.units[]? | select(.name == "sshd.service" and .mask == true)' <<
 hk=$(mktemp -d)
 ssh-keygen -q -t ed25519 -N '' -C test -f "$hk/k"
 test_hostkey=$(base64 -w0 "$hk/k")
-sites_env="PVE_HOST=pve.example:8006 PVE_TOKEN_ID=audit@pve!vitals PVE_TOKEN_SECRET=00000000-aaaa-bbbb-cccc-dddddddddddd OMNIMUX_JWT_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef SITES_SSH_HOST_KEY=$test_hostkey"
+sites_env="PVE_HOST=pve.example:8006 PVE_TOKEN_ID=audit@pve!vitals PVE_TOKEN_SECRET=00000000-aaaa-bbbb-cccc-dddddddddddd OMNIMUX_JWT_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef SITES_SSH_HOST_KEY=$test_hostkey OPENOBSERVE_ROOT_PASSWORD=Sup3r-secret-pass!"
 rendered_sites=$(env $sites_env scripts/render-sites.sh 2>/dev/null || true)
 jq -e '.storage.files[] | select(.path == "/etc/vitalsvg/pve.env" and .mode == 256 and .user.name == "web")' <<<"$rendered_sites" >/dev/null 2>&1 \
   || { echo "rendered sites config must carry a 0400 web-owned Proxmox env file"; fail=1; }
@@ -287,6 +307,14 @@ jq -e '.storage.files[] | select(.path == "/etc/omnimux/api.env" and .mode == 25
   || { echo "rendered sites config must carry a 0400 web-owned omniMux env file"; fail=1; }
 jq -r '.storage.files[]? | select(.path == "/etc/omnimux/api.env") | .contents.source' <<<"$rendered_sites" 2>/dev/null | grep -q '^data:,JWT_SECRET%3D0123456789abcdef' \
   || { echo "omniMux env file must carry JWT_SECRET"; fail=1; }
+jq -e '.storage.files[] | select(.path == "/etc/openobserve/root.env" and .mode == 256 and .user.name == "web")' <<<"$rendered_sites" >/dev/null 2>&1 \
+  || { echo "rendered sites config must carry a 0400 web-owned OpenObserve env file"; fail=1; }
+oo_env=$(jq -r '.storage.files[]? | select(.path == "/etc/openobserve/root.env") | .contents.source' <<<"$rendered_sites" 2>/dev/null | sed 's/^data:,//' | python3 -c 'import sys,urllib.parse;sys.stdout.write(urllib.parse.unquote(sys.stdin.read()))')
+grep -qx "ZO_ROOT_USER_PASSWORD=Sup3r-secret-pass!" <<<"$oo_env" || { echo "OpenObserve env file must carry ZO_ROOT_USER_PASSWORD"; fail=1; }
+env $sites_env OPENOBSERVE_ROOT_PASSWORD=weak scripts/render-sites.sh >/dev/null 2>&1 \
+  && { echo "render-sites must reject an OpenObserve password OpenObserve itself would refuse"; fail=1; }
+env -u OPENOBSERVE_ROOT_PASSWORD ${sites_env% OPENOBSERVE_ROOT_PASSWORD=*} scripts/render-sites.sh >/dev/null 2>&1 \
+  && { echo "render-sites must require OPENOBSERVE_ROOT_PASSWORD"; fail=1; }
 pub=butane/files/sites/ssh_host_ed25519_key.pub
 ssh-keygen -l -f "$pub" 2>/dev/null | grep -q 'ED25519' \
   || { echo "$pub must be a valid ed25519 public key"; fail=1; }
