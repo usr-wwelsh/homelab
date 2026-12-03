@@ -89,6 +89,7 @@ resource "proxmox_virtual_environment_vm" "sites" {
     size              = 32
     file_format       = "raw"
     discard           = "on"
+    backup            = false
   }
 
   lifecycle {
