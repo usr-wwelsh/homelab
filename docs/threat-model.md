@@ -42,7 +42,7 @@
 - Compromised sites VM can still serve malicious content until noticed.
 - Single Proxmox host is a single point of failure and of trust.
 - Cloudflare is a trusted third party.
-- The rendered Ignition (tunnel token, read-only Proxmox token) is streamed over SSH to the Proxmox host's snippets directory and deleted as soon as the VM has started, never written to the dev machine's disk (`scripts/deploy.sh`). During that window it sits in plaintext on the host, mode 0600.
+- The rendered Ignition (tunnel token, read-only Proxmox token) is streamed over SSH to a tmpfs file under `/run` on the Proxmox host and deleted on any exit once the VM has started, never written to disk on either machine (`scripts/deploy.sh`). During that window it sits in plaintext in host memory, mode 0600.
 - The age private key is the single secret that unlocks every committed secret. Git history is permanent, so a leaked key exposes every past version; recovery is rotating every secret in `secrets.enc.yaml`. The passphrase-encrypted backup of the key must stay off the Proxmox host and the VMs.
 - Deploys use root SSH to the Proxmox host from the dev machine, so a compromised dev machine can already reach everything.
 - Egress allowlists for ghcr.io, docker.io, Cloudflare and FCOS image hosts are IP-based on CDNs, so exfiltration to any endpoint behind the same CDN is not blocked.
