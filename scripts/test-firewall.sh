@@ -15,6 +15,10 @@ cloudflared_ip = "198.51.100.201"
 sites_ip       = "198.51.100.202"
 firewall_enforced = ["sites"]
 VARS
+cat >"$t/vars-ct" <<'VARS'
+sites_ip = "198.51.100.202"
+firewall_enforced = ["sites", "npm", "adguard", "runner"]
+VARS
 cat >"$t/vars-empty" <<'VARS'
 sites_ip = "198.51.100.202"
 VARS
@@ -22,6 +26,12 @@ cat >"$t/bin/ssh" <<'STUB'
 #!/usr/bin/env bash
 echo "ssh $*" >>"$STUB_LOG"
 [[ "$*" == *"cat >"* ]] && cat >>"$STUB_LOG"
+if [[ "$*" == *"root@"* && "$*" == *"/dev/tcp/"* ]]; then
+  [[ $* =~ /dev/tcp/[^/]+/([0-9]+) ]] || exit 1
+  [[ " ${STUB_HOST_OPEN:-} " == *" ${BASH_REMATCH[1]} "* ]]
+  exit $?
+fi
+if [[ "$*" == *"ip -4 -o addr"* ]]; then echo "${STUB_CT_IP-198.51.100.50}"; exit 0; fi
 exit 0
 STUB
 cat >"$t/bin/tofu" <<'STUB'
@@ -33,6 +43,11 @@ cat >"$t/bin/curl" <<'STUB'
 echo "curl $*" >>"$STUB_LOG"
 if [[ "$*" == *wwel.sh* && -n ${SSL_CERT_FILE:-} ]]; then printf '000'; exit 0; fi
 printf '%s' "${STUB_CURL_CODE:-200}"
+STUB
+cat >"$t/bin/python3" <<'STUB'
+#!/usr/bin/env bash
+echo "python3 dns-probe $*" >>"$STUB_LOG"
+[[ ${STUB_DNS_OK:-1} -eq 1 ]]
 STUB
 cat >"$t/bin/timeout" <<'STUB'
 #!/usr/bin/env bash
@@ -81,6 +96,27 @@ VARS=$t/vars-empty run scripts/firewall.sh enable-vm sites && { echo "firewall: 
 refute "enable-vm must not apply when the VM is not in firewall_enforced" saw 'tofu .*apply'
 
 run scripts/firewall.sh enable-vm ../etc && { echo "firewall: enable-vm must reject names outside sites|cloudflared"; fail=1; }
+VARS=$t/vars-ct STUB_NC_OPEN="22 80 443 81" run scripts/firewall.sh enable-ct npm
+expect "enable-ct arms the dead-man switch" saw 'systemd-run --unit=fw-deadman'
+expect "enable-ct turns on the container NIC firewall flag, only some CTs have it" saw 'pct set 106 --net0'
+expect "enable-ct arms before touching the NIC or tofu" before 'systemd-run --unit=fw-deadman' 'pct set 106'
+expect "enable-ct applies tofu after the NIC flag" before 'pct set 106' 'tofu .*apply'
+expect "enable-ct verifies npm admin port 81 from the dev machine" saw 'tcp .*/dev/tcp/[^ ]*/81'
+expect "enable-ct disarms after a good verification" before 'tofu .*apply' 'systemctl stop fw-deadman.timer$'
+
+VARS=$t/vars-ct STUB_NC_OPEN="22 80 443 81" STUB_HOST_OPEN="81" run scripts/firewall.sh enable-ct npm && { echo "firewall: enable-ct must fail when the proxmox host can still reach npm admin 81, only the dev machine may"; fail=1; }
+expect "a failed container verification rolls back immediately" rolled_back
+VARS=$t/vars-ct STUB_NC_OPEN="22 80 443 81" STUB_HOST_OPEN="22" run scripts/firewall.sh enable-ct npm && { echo "firewall: enable-ct must fail when the proxmox host can still ssh to the container, only the dev machine may, so the firewall is not enforcing"; fail=1; }
+VARS=$t/vars-ct STUB_NC_OPEN="22 80 443" run scripts/firewall.sh enable-ct npm && { echo "firewall: enable-ct must fail when 81 is unreachable from the dev machine"; fail=1; }
+VARS=$t/vars-ct STUB_NC_OPEN="22 53 80" run scripts/firewall.sh enable-ct adguard || { echo "firewall: enable-ct adguard must pass with 22, 53 and 80 open and dns answering"; fail=1; }
+expect "adguard is verified with a real udp dns query" saw 'python3 dns-probe'
+VARS=$t/vars-ct STUB_NC_OPEN="22 53 80" STUB_DNS_OK=0 run scripts/firewall.sh enable-ct adguard && { echo "firewall: enable-ct adguard must fail when dns stops answering, the whole lan depends on it"; fail=1; }
+VARS=$t/vars-ct STUB_NC_OPEN="22" run scripts/firewall.sh enable-ct runner || { echo "firewall: enable-ct runner must pass with only ssh open"; fail=1; }
+VARS=$t/vars-ct STUB_NC_OPEN="22" STUB_CT_IP="" run scripts/firewall.sh enable-ct runner && { echo "firewall: enable-ct must fail when it cannot find the container address"; fail=1; }
+VARS=$t/vars-ct run scripts/firewall.sh enable-ct forgejo && { echo "firewall: enable-ct must refuse a container not named in firewall_enforced"; fail=1; }
+refute "enable-ct must not apply when the container is not in firewall_enforced" saw 'tofu .*apply'
+run scripts/firewall.sh enable-ct ../etc && { echo "firewall: enable-ct must reject names outside the container list"; fail=1; }
+
 run scripts/firewall.sh bogus && { echo "firewall: unknown subcommands must fail"; fail=1; }
 
 run scripts/firewall.sh rollback

@@ -21,15 +21,16 @@ rollback() {
 }
 settle() { [[ $settle -eq 0 ]] || sleep "$settle"; }
 finish() {
-  if scripts/verify-firewall.sh "$1"; then
+  if scripts/verify-firewall.sh "$@"; then
     disarm
-    echo "$1: verified, dead-man switch disarmed"
+    echo "$*: verified, dead-man switch disarmed"
   else
     rollback
-    echo "$1: verification failed, datacenter firewall rolled back" >&2
+    echo "$*: verification failed, datacenter firewall rolled back" >&2
     exit 1
   fi
 }
+declare -A ctid=([adguard]=100 [forgejo]=101 [runner]=104 [turbolab]=105 [npm]=106 [suricata]=107)
 
 case ${1:-} in
   enable-host)
@@ -51,11 +52,25 @@ case ${1:-} in
     settle
     finish "$name"
     ;;
+  enable-ct)
+    name=${2:-}
+    [[ -n ${ctid[$name]:-} ]] || { echo "usage: firewall.sh enable-ct adguard|forgejo|runner|turbolab|npm|suricata" >&2; exit 2; }
+    id=${ctid[$name]}
+    grep -E '^firewall_enforced[[:space:]]*=' "$tfvars" | grep -q "\"$name\"" \
+      || { echo "$name is not in firewall_enforced in $tfvars, add it there first so the record matches" >&2; exit 1; }
+    arm
+    sshc -n "root@$host" "n=\$(pct config $id | sed -n 's/^net0: //p'); case \$n in *firewall=1*) ;; *) pct set $id --net0 \"\$n,firewall=1\" ;; esac"
+    tofu -chdir=tofu apply -auto-approve
+    ip=$(sshc -n "root@$host" "pct exec $id -- ip -4 -o addr show dev eth0 | awk '{sub(/\\/.*/,\"\",\$4); print \$4; exit}'")
+    [[ $ip =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || { rollback; echo "$name: could not find the container address, rolled back" >&2; exit 1; }
+    settle
+    finish ct "$name" "$ip"
+    ;;
   rollback)
     rollback
     ;;
   *)
-    echo "usage: firewall.sh enable-host | enable-vm sites|cloudflared | rollback" >&2
+    echo "usage: firewall.sh enable-host | enable-vm sites|cloudflared | enable-ct NAME | rollback" >&2
     exit 2
     ;;
 esac
