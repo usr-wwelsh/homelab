@@ -247,7 +247,10 @@ jq -e '.storage.directories[]? | select(.path == "/var/mnt/music" and .user.name
 jq -e '.systemd.units[]? | select(.name == "sshd.service" and .mask == true)' <<<"$sites" >/dev/null \
   && { echo "sites VM must keep sshd"; fail=1; }
 
-sites_env="PVE_HOST=pve.example:8006 PVE_TOKEN_ID=audit@pve!vitals PVE_TOKEN_SECRET=00000000-aaaa-bbbb-cccc-dddddddddddd OMNIMUX_JWT_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+hk=$(mktemp -d)
+ssh-keygen -q -t ed25519 -N '' -C test -f "$hk/k"
+test_hostkey=$(base64 -w0 "$hk/k")
+sites_env="PVE_HOST=pve.example:8006 PVE_TOKEN_ID=audit@pve!vitals PVE_TOKEN_SECRET=00000000-aaaa-bbbb-cccc-dddddddddddd OMNIMUX_JWT_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef SITES_SSH_HOST_KEY=$test_hostkey"
 rendered_sites=$(env $sites_env scripts/render-sites.sh 2>/dev/null || true)
 jq -e '.storage.files[] | select(.path == "/etc/vitalsvg/pve.env" and .mode == 256 and .user.name == "web")' <<<"$rendered_sites" >/dev/null 2>&1 \
   || { echo "rendered sites config must carry a 0400 web-owned Proxmox env file"; fail=1; }
@@ -259,6 +262,32 @@ jq -e '.storage.files[] | select(.path == "/etc/omnimux/api.env" and .mode == 25
   || { echo "rendered sites config must carry a 0400 web-owned omniMux env file"; fail=1; }
 jq -r '.storage.files[]? | select(.path == "/etc/omnimux/api.env") | .contents.source' <<<"$rendered_sites" 2>/dev/null | grep -q '^data:,JWT_SECRET%3D0123456789abcdef' \
   || { echo "omniMux env file must carry JWT_SECRET"; fail=1; }
+pub=butane/files/sites/ssh_host_ed25519_key.pub
+ssh-keygen -l -f "$pub" 2>/dev/null | grep -q 'ED25519' \
+  || { echo "$pub must be a valid ed25519 public key"; fail=1; }
+jq -e --rawfile pub "$pub" '.storage.files[]? | select(.path == "/etc/ssh/ssh_host_ed25519_key.pub" and .mode == 420)' <<<"$sites" >/dev/null \
+  || { echo "sites VM must ship the pinned host public key at 0644"; fail=1; }
+[[ $(file_body "$sites" /etc/ssh/ssh_host_ed25519_key.pub) == "$(cat "$pub")" ]] \
+  || { echo "shipped host public key must equal $pub"; fail=1; }
+has_file "$sites" /etc/ssh/ssh_host_ed25519_key \
+  && { echo "the private host key must never be in sites.bu, it is injected from sops at render time"; fail=1; }
+[[ $(file_body "$sites" /etc/ssh/sshd_config.d/10-pinned-hostkey.conf) == "HostKey /etc/ssh/ssh_host_ed25519_key" ]] \
+  || { echo "sshd must offer only the pinned ed25519 host key, or clients see a different key after every rebuild"; fail=1; }
+git grep -lE 'BEGIN [A-Z ]*PRIVATE KEY' -- . ':!scripts/check.sh' ':!scripts/test-*.sh' | grep -q . \
+  && { echo "a private key is committed"; fail=1; }
+jq -e '.storage.files[]? | select(.path == "/etc/ssh/ssh_host_ed25519_key" and .mode == 384 and .user.name == "root")' <<<"$rendered_sites" >/dev/null 2>&1 \
+  || { echo "rendered sites config must carry the pinned private host key at 0600 owned by root"; fail=1; }
+jq -r '.storage.files[]? | select(.path == "/etc/ssh/ssh_host_ed25519_key") | .contents.source' <<<"$rendered_sites" 2>/dev/null | sed 's/^data:;base64,//' | base64 -d >"$hk/out" 2>/dev/null
+chmod 600 "$hk/out"
+[[ $(ssh-keygen -y -f "$hk/out" 2>/dev/null | cut -d' ' -f1,2) == "$(cut -d' ' -f1,2 "$hk/k.pub")" ]] \
+  || { echo "rendered host key must decode to the exact key from SITES_SSH_HOST_KEY"; fail=1; }
+env -u SITES_SSH_HOST_KEY ${sites_env% SITES_SSH_HOST_KEY=*} scripts/render-sites.sh >/dev/null 2>&1 \
+  && { echo "render-sites must require SITES_SSH_HOST_KEY"; fail=1; }
+env $sites_env SITES_SSH_HOST_KEY='not base64!' scripts/render-sites.sh >/dev/null 2>&1 \
+  && { echo "render-sites must reject a host key that is not base64"; fail=1; }
+env $sites_env SITES_SSH_HOST_KEY=$'AAAA\nEVIL=1' scripts/render-sites.sh >/dev/null 2>&1 \
+  && { echo "render-sites must reject a host key with newlines"; fail=1; }
+rm -rf "$hk"
 env $sites_env OMNIMUX_JWT_SECRET=short scripts/render-sites.sh >/dev/null 2>&1 \
   && { echo "render-sites must reject a JWT secret that is not 64 hex chars"; fail=1; }
 env -u OMNIMUX_JWT_SECRET PVE_HOST=pve.example:8006 PVE_TOKEN_ID=audit@pve!vitals PVE_TOKEN_SECRET=00000000-aaaa-bbbb-cccc-dddddddddddd scripts/render-sites.sh >/dev/null 2>&1 \

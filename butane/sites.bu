@@ -67,6 +67,15 @@ storage:
       mode: 0444
       contents:
         local: files/sites/nginx.conf
+    - path: /etc/ssh/ssh_host_ed25519_key.pub
+      mode: 0644
+      contents:
+        local: files/sites/ssh_host_ed25519_key.pub
+    - path: /etc/ssh/sshd_config.d/10-pinned-hostkey.conf
+      mode: 0644
+      contents:
+        inline: |
+          HostKey /etc/ssh/ssh_host_ed25519_key
     - path: /etc/containers/systemd/users/1001/sites.pod
       contents:
         local: files/sites/quadlets/sites.pod
