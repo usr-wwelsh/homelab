@@ -76,6 +76,7 @@ jobs:
           image: ghcr.io/usr-wwelsh/sites-${{ matrix.image }}:candidate
           fail-build: true
           only-fixed: true
+          severity-cutoff: ${{ github.event_name == 'schedule' && 'medium' || 'critical' }}
       - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}

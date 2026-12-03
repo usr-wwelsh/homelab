@@ -151,6 +151,8 @@ grep -qE "^\s+- cron: '[0-9*/, ]+'" .github/workflows/ci.yml \
   || { echo "CI must rescan on a schedule so image rot shows up without a push"; fail=1; }
 grep -q "severity-cutoff: \${{ github.event_name == 'schedule' && 'medium' || 'critical' }}" .github/workflows/ci.yml \
   || { echo "image scans must block pushes only on critical and report medium on the schedule"; fail=1; }
+[[ $(grep -c "severity-cutoff: \${{ github.event_name == 'schedule' && 'medium' || 'critical' }}" .github/workflows/ci.yml) -eq 2 ]] \
+  || { echo "built images must use the same critical-on-push, medium-on-schedule gate, upstream crates we cannot patch would block every push"; fail=1; }
 grep -q 'butane/files/sites/quadlets' .github/workflows/ci.yml \
   || { echo "CI image scan matrix must include the synced quadlets"; fail=1; }
 
