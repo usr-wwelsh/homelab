@@ -1,0 +1,14 @@
+-D
+-b 8192
+-f 1
+-a always,exit -F arch=b64 -S execve -F auid>=1000 -F auid!=-1 -k user_exec
+-a always,exit -F arch=b64 -S execve -F uid>=589824 -F uid<655360 -k container_exec
+-a always,exit -F arch=b64 -S execve -F uid=1001 -k container_exec
+-w /etc/containers/systemd -p wa -k quadlet_change
+-w /etc/ssh -p wa -k ssh_config
+-w /etc/passwd -p wa -k identity
+-w /etc/shadow -p wa -k identity
+-w /etc/sudoers.d -p wa -k identity
+-w /var/home/web/nginx -p wa -k nginx_conf
+-w /etc/zincati -p wa -k update_config
+-w /usr/local/bin -p wa -k local_bin

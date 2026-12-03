@@ -31,10 +31,10 @@ butane --strict --files-dir butane butane/sites.bu | jq '.storage.files += [{
   user: {name: "web"},
   contents: {source: ("data:," + ("ZO_ROOT_USER_PASSWORD=" + env.OPENOBSERVE_ROOT_PASSWORD + "\n" | @uri))}
 }, {
-  path: "/etc/vector/o2.env",
+  path: "/var/home/web/vector/secrets.json",
   mode: 256,
   user: {name: "web"},
-  contents: {source: ("data:," + ("O2_BASIC_AUTH=" + (("admin@sites.local:" + env.OPENOBSERVE_ROOT_PASSWORD) | @base64) + "\n" | @uri))}
+  contents: {source: ("data:," + ({auth: ("Basic " + (("admin@sites.local:" + env.OPENOBSERVE_ROOT_PASSWORD) | @base64)), pve_host: env.PVE_HOST, pve_auth: ("PVEAPIToken=" + env.PVE_TOKEN_ID + "=" + env.PVE_TOKEN_SECRET)} | tojson | @uri))}
 }, {
   path: "/etc/ssh/ssh_host_ed25519_key",
   mode: 384,

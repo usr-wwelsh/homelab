@@ -8,9 +8,17 @@ Pod=sites.pod
 Exec=--config /etc/vector/vector.yaml
 Volume=/var/home/web/vector/vector.yaml:/etc/vector/vector.yaml:ro,Z
 Volume=/var/log/journal:/var/log/journal:ro
+Volume=/var/home/web/vector/secrets.json:/etc/vector/secrets.json:ro,Z
 Volume=vector-data:/var/lib/vector
+Volume=/proc:/host/proc:ro
+Volume=/sys:/host/sys:ro
+Volume=/var:/host/var:ro
+Volume=/var/mnt/o2:/host/o2:ro
+Volume=/var/home/web/pve-root-ca.pem:/etc/vector/pve-ca.pem:ro
+Volume=/var/mnt/music:/host/music:ro
+Environment=PROCFS_ROOT=/host/proc
+Environment=SYSFS_ROOT=/host/sys
 Environment=VECTOR_LOG=warn
-EnvironmentFile=/etc/vector/o2.env
 GroupAdd=keep-groups
 SecurityLabelDisable=true
 PodmanArgs=--memory=256m

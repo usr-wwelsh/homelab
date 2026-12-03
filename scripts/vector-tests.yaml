@@ -62,3 +62,29 @@ tests:
         conditions:
           - type: vrl
             source: '._timestamp == 1796326595000000'
+  - name: audit records get their own stream and stay out of the journal stream
+    inputs:
+      - insert_at: drop_self
+        type: vrl
+        source: |
+          .SYSLOG_IDENTIFIER = "audit"
+          .message = "type=EXECVE msg=audit(1796327870.123:99): argc=1 a0=\"id\""
+          .timestamp = t'2026-12-03T19:36:35Z'
+    outputs:
+      - extract_from: audit_time
+        conditions:
+          - type: vrl
+            source: 'contains(string!(.message), "EXECVE") && ._timestamp == 1796326595000000'
+    no_outputs_from:
+      - journal_time
+  - name: proxmox resources become one event per guest, node and storage
+    inputs:
+      - insert_at: pve_rows
+        type: vrl
+        source: |
+          . = parse_json!(s'{"data":[{"type":"lxc","id":"lxc/100","cpu":0.01,"mem":100,"maxmem":200},{"type":"qemu","id":"qemu/202","cpu":0.2,"mem":300,"maxmem":600},{"type":"node","id":"node/wwel","cpu":0.1}]}')
+    outputs:
+      - extract_from: pve_rows
+        conditions:
+          - type: vrl
+            source: 'exists(.id) && exists(.type) && is_integer(._timestamp)'

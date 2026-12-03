@@ -252,7 +252,7 @@ grep -qE '^Environment=ZO_ROOT_USER_PASSWORD' <<<"$oq" \
 file_body "$sites" /etc/containers/systemd/users/1001/sites.pod | grep -qx 'PublishPort=5080:5080' \
   || { echo "sites.pod must publish the OpenObserve UI on 5080, the firewall limits it to the dev machine"; fail=1; }
 vcq=$(file_body "$sites" /etc/containers/systemd/users/1001/vector.container 2>/dev/null || true)
-for k in Pod=sites.pod DropCapability=ALL NoNewPrivileges=true ReadOnly=true GroupAdd=keep-groups Volume=/var/log/journal:/var/log/journal:ro Volume=/var/home/web/vector/vector.yaml:/etc/vector/vector.yaml:ro,Z EnvironmentFile=/etc/vector/o2.env; do
+for k in Pod=sites.pod DropCapability=ALL NoNewPrivileges=true ReadOnly=true GroupAdd=keep-groups Volume=/var/log/journal:/var/log/journal:ro Volume=/var/home/web/vector/vector.yaml:/etc/vector/vector.yaml:ro,Z Volume=/var/home/web/vector/secrets.json:/etc/vector/secrets.json:ro,Z Environment=PROCFS_ROOT=/host/proc Environment=SYSFS_ROOT=/host/sys Volume=/proc:/host/proc:ro Volume=/sys:/host/sys:ro Volume=/var/home/web/pve-root-ca.pem:/etc/vector/pve-ca.pem:ro; do
   grep -qxF "$k" <<<"$vcq" || { echo "vector.container must set $k"; fail=1; }
 done
 grep -qE '^Image=docker\.io/timberio/vector:[0-9.]+-debian@sha256:[0-9a-f]{64}$' <<<"$vcq" \
@@ -263,10 +263,22 @@ jq -e '.passwd.users[] | select(.name == "web" and (.groups // [] | index("syste
   || { echo "web must be in systemd-journal so vector can read the journal through keep-groups"; fail=1; }
 [[ $(jq -r '[.passwd.users[] | select(.groups // [] | index("systemd-journal")) | .name] | join(",")' <<<"$sites") == web ]] \
   || { echo "only web may join systemd-journal"; fail=1; }
-grep -q 'root.env' <<<"$vcq" && { echo "vector must not get the OpenObserve root env file, only its own pre-encoded auth header"; fail=1; }
-grep -qE 'ZO_ROOT_USER_PASSWORD|password:' butane/files/sites/vector.yaml \
-  && { echo "vector.yaml is substituted as raw text before YAML parsing, a password with special characters breaks it, use the base64 header from /etc/vector/o2.env"; fail=1; }
-grep -qF 'Basic ${O2_BASIC_AUTH}' butane/files/sites/vector.yaml || { echo "vector sinks must send the Authorization header from O2_BASIC_AUTH"; fail=1; }
+grep -qE 'EnvironmentFile=|root.env' <<<"$vcq" && { echo "vector gets its credential from the secrets file, never an env file or the OpenObserve root env"; fail=1; }
+grep -qE '\$\{|password:' butane/files/sites/vector.yaml \
+  && { echo "vector 0.63 does not interpolate env vars unless a dangerous flag is set, ships the literal text; use the SECRET[o2.auth] file backend"; fail=1; }
+[[ $(grep -c 'Authorization: SECRET\[o2.auth\]' butane/files/sites/vector.yaml) == $(grep -cE '^    type: http$|^    type: prometheus_remote_write$' butane/files/sites/vector.yaml) ]] \
+  || { echo "every vector sink must send Authorization: SECRET[o2.auth]"; fail=1; }
+jq -e '.storage.files[] | select(.path == "/etc/audit/rules.d/audit.rules" and .overwrite == true)' <<<"$sites" >/dev/null \
+  || { echo "sites must overwrite /etc/audit/rules.d/audit.rules, the image default is -a never,task which disables auditing"; fail=1; }
+ar=$(cat butane/files/sites/audit.rules)
+grep -qE 'never,task|^-e 2' <<<"$ar" && { echo "audit rules must not disable task auditing or lock the rules immutable"; fail=1; }
+for k in 'execve.*-k container_exec' 'execve.*-k user_exec' '-w /etc/containers/systemd .*-k quadlet_change' '-w /etc/ssh .*-k ssh_config' '-w /etc/passwd .*-k identity' '-w /etc/shadow .*-k identity' '-w /etc/sudoers.d .*-k identity' '-w /var/home/web/nginx .*-k nginx_conf' '-w /etc/zincati .*-k update_config' '-w /usr/local/bin .*-k local_bin'; do
+  grep -qE -- "$k" <<<"$ar" || { echo "audit.rules missing: $k"; fail=1; }
+done
+grep -q 'cgroups' butane/files/sites/vector.yaml && grep -q 'user@1001.service/app.slice' butane/files/sites/vector.yaml \
+  || { echo "vector must collect per-container cgroup metrics under the web user's app.slice"; fail=1; }
+grep -q 'SECRET\[o2.pve_auth\]' butane/files/sites/vector.yaml && grep -q 'SECRET\[o2.pve_host\]' butane/files/sites/vector.yaml \
+  || { echo "vector must poll the Proxmox API with the token and host from the secrets file"; fail=1; }
 has_file "$sites" /var/home/web/vector/vector.yaml || { echo "sites VM must ship the vector config"; fail=1; }
 scripts/test-vector.sh >/dev/null 2>&1 || { echo "vector config must pass scripts/test-vector.sh"; fail=1; }
 file_body "$sites" /etc/containers/systemd/users/1001/sites.pod | grep -q '^AddHost=omnimux-api:127.0.0.1$' \
@@ -333,11 +345,14 @@ env $sites_env OPENOBSERVE_ROOT_PASSWORD=weak scripts/render-sites.sh >/dev/null
   && { echo "render-sites must reject an OpenObserve password OpenObserve itself would refuse"; fail=1; }
 env -u OPENOBSERVE_ROOT_PASSWORD ${sites_env% OPENOBSERVE_ROOT_PASSWORD=*} scripts/render-sites.sh >/dev/null 2>&1 \
   && { echo "render-sites must require OPENOBSERVE_ROOT_PASSWORD"; fail=1; }
-jq -e '.storage.files[] | select(.path == "/etc/vector/o2.env" and .mode == 256 and .user.name == "web")' <<<"$rendered_sites" >/dev/null 2>&1 \
-  || { echo "rendered sites config must carry a 0400 web-owned vector env file"; fail=1; }
-vec_auth=$(jq -r '.storage.files[]? | select(.path == "/etc/vector/o2.env") | .contents.source' <<<"$rendered_sites" 2>/dev/null | sed 's/^data:,//' | python3 -c 'import sys,urllib.parse;sys.stdout.write(urllib.parse.unquote(sys.stdin.read()))' | sed -n 's/^O2_BASIC_AUTH=//p')
-[[ $(base64 -d <<<"$vec_auth" 2>/dev/null) == "admin@sites.local:Sup3r-secret-pass!" ]] \
-  || { echo "vector env file must carry base64(email:password) as O2_BASIC_AUTH"; fail=1; }
+jq -e '.storage.files[] | select(.path == "/var/home/web/vector/secrets.json" and .mode == 256 and .user.name == "web")' <<<"$rendered_sites" >/dev/null 2>&1 \
+  || { echo "rendered sites config must carry a 0400 web-owned vector secrets file"; fail=1; }
+vec_auth=$(jq -r '.storage.files[]? | select(.path == "/var/home/web/vector/secrets.json") | .contents.source' <<<"$rendered_sites" 2>/dev/null | sed 's/^data:,//' | python3 -c 'import sys,urllib.parse;sys.stdout.write(urllib.parse.unquote(sys.stdin.read()))' | jq -r '.auth // empty')
+[[ $vec_auth == "Basic $(printf '%s' 'admin@sites.local:Sup3r-secret-pass!' | base64 -w0)" ]] \
+  || { echo "vector secrets file must carry {\"auth\": \"Basic base64(email:password)\"}"; fail=1; }
+vec_secrets=$(jq -r '.storage.files[]? | select(.path == "/var/home/web/vector/secrets.json") | .contents.source' <<<"$rendered_sites" 2>/dev/null | sed 's/^data:,//' | python3 -c 'import sys,urllib.parse;sys.stdout.write(urllib.parse.unquote(sys.stdin.read()))')
+[[ $(jq -r '.pve_auth // empty' <<<"$vec_secrets") == "PVEAPIToken=audit@pve!vitals=00000000-aaaa-bbbb-cccc-dddddddddddd" && $(jq -r '.pve_host // empty' <<<"$vec_secrets") == "pve.example:8006" ]] \
+  || { echo "vector secrets file must carry pve_auth (PVEAPIToken=id=secret) and pve_host"; fail=1; }
 pub=butane/files/sites/ssh_host_ed25519_key.pub
 ssh-keygen -l -f "$pub" 2>/dev/null | grep -q 'ED25519' \
   || { echo "$pub must be a valid ed25519 public key"; fail=1; }

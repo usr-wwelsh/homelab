@@ -115,6 +115,11 @@ storage:
       mode: 0444
       contents:
         local: files/sites/vector.yaml
+    - path: /etc/audit/rules.d/audit.rules
+      mode: 0640
+      overwrite: true
+      contents:
+        local: files/sites/audit.rules
     - path: /etc/ssh/ssh_host_ed25519_key.pub
       mode: 0644
       contents:

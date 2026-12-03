@@ -1,9 +1,34 @@
 data_dir: /var/lib/vector
 
+secret:
+  o2:
+    type: file
+    path: /etc/vector/secrets.json
+
 sources:
   journal:
     type: journald
     journal_directory: /var/log/journal
+  host:
+    type: host_metrics
+    scrape_interval_secs: 30
+    collectors: [cpu, memory, load, filesystem, cgroups]
+    filesystem:
+      mountpoints:
+        includes: ["/host/*"]
+    cgroups:
+      base: user.slice/user-1001.slice/user@1001.service/app.slice
+      levels: 2
+  pve:
+    type: http_client
+    endpoint: https://SECRET[o2.pve_host]/api2/json/cluster/resources
+    scrape_interval_secs: 60
+    headers:
+      Authorization: ["SECRET[o2.pve_auth]"]
+    tls:
+      ca_file: /etc/vector/pve-ca.pem
+    decoding:
+      codec: json
 
 transforms:
   drop_self:
@@ -15,6 +40,7 @@ transforms:
     inputs: [drop_self]
     route:
       nginx_access: '.SYSLOG_IDENTIFIER == "systemd-nginx" && starts_with(string!(.message), "{")'
+      audit: '.SYSLOG_IDENTIFIER == "audit" || ._TRANSPORT == "audit"'
   nginx_access:
     type: remap
     inputs: [split.nginx_access]
@@ -22,6 +48,21 @@ transforms:
       parsed = parse_json!(.message)
       . = object!(parsed)
       ._timestamp = to_unix_timestamp(parse_timestamp!(.t, format: "%+"), unit: "microseconds")
+  audit_time:
+    type: remap
+    inputs: [split.audit]
+    source: |
+      ._timestamp = to_unix_timestamp(timestamp!(.timestamp), unit: "microseconds")
+  pve_rows:
+    type: remap
+    inputs: [pve]
+    source: |
+      ts = to_unix_timestamp(now(), unit: "microseconds")
+      . = map_values(array!(.data)) -> |r| {
+        r = object!(r)
+        r._timestamp = ts
+        r
+      }
   journal_time:
     type: remap
     inputs: [split._unmatched]
@@ -29,6 +70,15 @@ transforms:
       ._timestamp = to_unix_timestamp(timestamp!(.timestamp), unit: "microseconds")
 
 sinks:
+  o2_metrics:
+    type: prometheus_remote_write
+    inputs: [host]
+    endpoint: http://127.0.0.1:5080/api/default/prometheus/api/v1/write
+    healthcheck:
+      enabled: false
+    request:
+      headers:
+        Authorization: SECRET[o2.auth]
   o2_nginx:
     type: http
     inputs: [nginx_access]
@@ -38,7 +88,27 @@ sinks:
       codec: json
     request:
       headers:
-        Authorization: "Basic ${O2_BASIC_AUTH}"
+        Authorization: SECRET[o2.auth]
+  o2_audit:
+    type: http
+    inputs: [audit_time]
+    uri: http://127.0.0.1:5080/api/default/audit/_json
+    method: post
+    encoding:
+      codec: json
+    request:
+      headers:
+        Authorization: SECRET[o2.auth]
+  o2_proxmox:
+    type: http
+    inputs: [pve_rows]
+    uri: http://127.0.0.1:5080/api/default/proxmox/_json
+    method: post
+    encoding:
+      codec: json
+    request:
+      headers:
+        Authorization: SECRET[o2.auth]
   o2_journal:
     type: http
     inputs: [journal_time]
@@ -48,4 +118,4 @@ sinks:
       codec: json
     request:
       headers:
-        Authorization: "Basic ${O2_BASIC_AUTH}"
+        Authorization: SECRET[o2.auth]
