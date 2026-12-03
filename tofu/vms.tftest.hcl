@@ -15,6 +15,10 @@ run "cloudflared_vm_matches_the_hand_built_one" {
     condition     = proxmox_virtual_environment_vm.cloudflared.network_device[0].firewall == true
     error_message = "cloudflared NIC must have the firewall on"
   }
+  assert {
+    condition     = proxmox_virtual_environment_vm.cloudflared.network_device[0].mac_address == "BC:24:11:B9:C3:C7"
+    error_message = "cloudflared MAC must stay pinned so its DHCP reservation survives a rebuild"
+  }
 }
 
 run "sites_vm_matches_the_hand_built_one" {
@@ -27,6 +31,10 @@ run "sites_vm_matches_the_hand_built_one" {
   assert {
     condition     = proxmox_virtual_environment_vm.sites.cpu[0].cores == 2 && proxmox_virtual_environment_vm.sites.memory[0].dedicated == 6144
     error_message = "sites must have 2 cores and 6144 MB"
+  }
+  assert {
+    condition     = proxmox_virtual_environment_vm.sites.network_device[0].mac_address == "BC:24:11:D8:FD:C7"
+    error_message = "sites MAC must stay pinned so its DHCP reservation survives a rebuild"
   }
 }
 

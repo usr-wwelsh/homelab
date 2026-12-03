@@ -30,8 +30,9 @@ resource "proxmox_virtual_environment_vm" "cloudflared" {
   }
 
   network_device {
-    bridge   = "vmbr0"
-    firewall = true
+    bridge      = "vmbr0"
+    firewall    = true
+    mac_address = "BC:24:11:B9:C3:C7"
   }
 
   disk {
@@ -68,8 +69,9 @@ resource "proxmox_virtual_environment_vm" "sites" {
   }
 
   network_device {
-    bridge   = "vmbr0"
-    firewall = false
+    bridge      = "vmbr0"
+    firewall    = false
+    mac_address = "BC:24:11:D8:FD:C7"
   }
 
   disk {
