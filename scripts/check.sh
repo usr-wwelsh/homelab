@@ -22,7 +22,7 @@ for v in "$sites" "$cf"; do
     || { echo "VM must pull in network-online.target so rootless quadlets do not stall"; fail=1; }
 done
 
-for q in nginx.container vitalsvg.container sites.pod; do
+for q in nginx.container vitalsvg.container research-digest.container sites.pod; do
   has_file "$sites" "/etc/containers/systemd/users/1001/$q" || { echo "sites VM missing quadlet $q"; fail=1; }
 done
 
@@ -36,7 +36,7 @@ jq -e '.storage.files[] | select(.path == "/var/home/web/nginx/nginx.conf" and .
   || { echo "nginx.conf must be owned by the rootless user so podman can relabel it"; fail=1; }
 file_body "$sites" /var/home/web/nginx/nginx.conf | grep -qE 'proxy_pass http://127\.0\.0\.1:9100' \
   || { echo "nginx must proxy to an IP literal so it starts when the backend is down"; fail=1; }
-for q in nginx vitalsvg; do
+for q in nginx vitalsvg research-digest; do
   file_body "$sites" "/etc/containers/systemd/users/1001/$q.container" | grep -q '^Pod=sites.pod$' \
     || { echo "$q must join sites.pod"; fail=1; }
 done
@@ -80,6 +80,21 @@ grep -q '^EnvironmentFile=/etc/vitalsvg/pve.env$' <<<"$vq" \
   || { echo "vitalsvg must read Proxmox credentials from the rendered env file"; fail=1; }
 grep -qE '^Secret=|^Environment=.*TOKEN' <<<"$vq" \
   && { echo "vitalsvg quadlet must not embed or depend on hand-made secrets"; fail=1; }
+
+rq=$(file_body "$sites" /etc/containers/systemd/users/1001/research-digest.container)
+grep -qE '^Image=ghcr\.io/usr-wwelsh/research-digest:' <<<"$rq" \
+  || { echo "research-digest must run the ghcr image"; fail=1; }
+grep -q '^AutoUpdate=registry$' <<<"$rq" \
+  || { echo "research-digest must auto-update from the registry"; fail=1; }
+grep -q '^Environment=ADDR=127.0.0.1:9101$' <<<"$rq" \
+  || { echo "research-digest must listen on 127.0.0.1:9101, nginx owns 8080 in the pod"; fail=1; }
+for k in ReadOnly=true DropCapability=ALL NoNewPrivileges=true; do
+  grep -q "^$k$" <<<"$rq" || { echo "research-digest must set $k"; fail=1; }
+done
+file_body "$sites" /var/home/web/nginx/nginx.conf | grep -qE 'proxy_pass http://127\.0\.0\.1:9101' \
+  || { echo "nginx must proxy research.wwel.sh to 127.0.0.1:9101"; fail=1; }
+file_body "$sites" /var/home/web/nginx/nginx.conf | grep -q 'server_name research.wwel.sh;' \
+  || { echo "nginx must serve research.wwel.sh"; fail=1; }
 
 jq -e '.systemd.units[]? | select(.name == "sshd.service" and .mask == true)' <<<"$sites" >/dev/null \
   && { echo "sites VM must keep sshd"; fail=1; }
