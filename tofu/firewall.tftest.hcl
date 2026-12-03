@@ -6,6 +6,7 @@ variables {
   dev_machine_ip    = "198.51.100.22"
   cloudflared_ip    = "198.51.100.201"
   sites_ip          = "198.51.100.202"
+  lan_cidr          = "198.51.100.0/24"
   firewall_enforced = ["sites", "cloudflared"]
 }
 
