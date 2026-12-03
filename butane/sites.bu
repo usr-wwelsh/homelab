@@ -176,6 +176,8 @@ storage:
       target: /usr/lib/systemd/user/podman-auto-update.timer
 systemd:
   units:
+    - name: serial-getty@ttyS0.service
+      mask: true
     - name: homelab-sync.service
       contents: |
         [Unit]

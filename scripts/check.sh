@@ -158,6 +158,8 @@ grep -qF '[[ $GITHUB_EVENT_NAME != push ]]' <<<"$bi" \
 butane --strict --files-dir butane butane/sites.bu | jq -e '.storage.filesystems[] | select(.path == "/var/mnt/o2" and .label == "o2data" and .wipeFilesystem == false and .device == "/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-scsi2")' >/dev/null \
   || { echo "sites must mount the OpenObserve data disk (scsi2) at /var/mnt/o2 without wiping it"; fail=1; }
 for bu in butane/sites.bu butane/cloudflared.bu; do
+  butane --strict --files-dir butane "$bu" | jq -e '.systemd.units[] | select(.name == "serial-getty@ttyS0.service" and .mask == true)' >/dev/null \
+    || { echo "$bu must mask serial-getty@ttyS0.service, the VM has no serial device and the getty restarts forever, flooding the journal"; fail=1; }
   grep -q 'path: /etc/zincati/config.d/55-update-window.toml' "$bu" && grep -q 'strategy = "periodic"' "$bu" && grep -q 'start_time = "01:00"' "$bu" \
     || { echo "$bu must confine Zincati reboots to the 01:00 UTC window, immediate would reboot the public sites at any hour"; fail=1; }
 done

@@ -48,6 +48,8 @@ storage:
           WantedBy=default.target
 systemd:
   units:
+    - name: serial-getty@ttyS0.service
+      mask: true
     - name: sshd.service
       mask: true
     - name: multi-user.target
