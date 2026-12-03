@@ -130,6 +130,12 @@ if [ -f "$wf" ]; then
   grep '\${{ *inputs\.' "$wf" | grep -qv 'IMAGE_INPUT: ' \
     && { echo "app release must pass inputs through env, not shell"; fail=1; }
 fi
+[[ -f .grype.yaml ]] || { echo ".grype.yaml must hold the scan ignores"; fail=1; }
+if [[ -f .grype.yaml ]]; then
+  [[ $(grep -c '^  - vulnerability: CVE-' .grype.yaml) -eq $(grep -c '^      name: python$' .grype.yaml) ]] \
+    || { echo "every grype ignore must be scoped to the python binary, nothing else"; fail=1; }
+  grep -q 'vulnerability: CVE-' .grype.yaml || { echo ".grype.yaml must list the python CVEs with no released fix"; fail=1; }
+fi
 grep -qE "^\s+- cron: '[0-9*/, ]+'" .github/workflows/ci.yml \
   || { echo "CI must rescan on a schedule so image rot shows up without a push"; fail=1; }
 grep -q "severity-cutoff: \${{ github.event_name == 'schedule' && 'medium' || 'critical' }}" .github/workflows/ci.yml \

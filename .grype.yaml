@@ -1,0 +1,21 @@
+ignore:
+  - vulnerability: CVE-2026-107784
+    package:
+      name: python
+      type: binary
+  - vulnerability: CVE-2026-124249
+    package:
+      name: python
+      type: binary
+  - vulnerability: CVE-2026-116566
+    package:
+      name: python
+      type: binary
+  - vulnerability: CVE-2026-115559
+    package:
+      name: python
+      type: binary
+  - vulnerability: CVE-2026-115791
+    package:
+      name: python
+      type: binary
