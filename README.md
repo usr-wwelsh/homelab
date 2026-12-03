@@ -13,15 +13,18 @@ Status: both VMs are built from this repo and rebuild from nothing with one comm
 flowchart TD
   U([Internet]) -->|443| CF[Cloudflare edge]
   CF ==>|7844 tunnel| CFD
-  subgraph PVE[Proxmox host, default-deny firewall]
+  subgraph PVE[Proxmox host, default-deny firewall on host, VMs and CTs]
     CFD["cloudflared VM<br/>no sshd"] -->|8080| NG
     subgraph SITES[sites VM]
       NG[nginx] --> APP[rootless podman containers]
+      VEC["Vector<br/>journald, nginx, auditd, host metrics"] --> OO[("OpenObserve<br/>14d retention, own disk")]
     end
-    NG -. tc mirror .-> IDS
-    SITES -->|one-way journald push| IDS["CT107<br/>Suricata + audit log sink"]
+    NG -. tc mirror .-> IDS["CT107<br/>Suricata"]
+    VEC -->|8006, PVEAuditor token| API[Proxmox API]
+    SITES -. planned one-way push .-> IDS
   end
   DEV[dev machine] -->|Tailscale, key-only SSH| SITES
+  DEV -->|5080 UI, dev machine only| OO
   DEV -->|tofu + sops deploy| PVE
   GH[(GitHub + ghcr.io)] -->|signed config sync, stable and digest-pinned images| SITES
   classDef edge fill:#1a1a1a,color:#fff,stroke:#888
