@@ -3,7 +3,9 @@
 ## Assets
 
 - Cloudflare tunnel token
-- Proxmox API token (read-only, PVEAuditor)
+- Proxmox API token for vitalSVG (read-only, PVEAuditor)
+- Proxmox API token for OpenTofu (VM management, scoped to /vms and two storages)
+- age private key that decrypts `secrets.enc.yaml`
 - Navidrome DB and music library
 - Integrity of the Proxmox host and the rest of the LAN
 - Audit evidence
@@ -29,7 +31,8 @@
 ## Key decisions
 
 - Tunnel token lives only in the cloudflared VM; an LXC escape would have landed on the host kernel.
-- No automated Proxmox credential on any VM; VM builds are manual. Delivering Ignition through `qm set --args` (fw_cfg) is restricted by Proxmox to root@pam, so an API token cannot do it and OpenTofu cannot own that step.
+- No Proxmox credential beyond the read-only vitalSVG token on any VM. The OpenTofu token lives only on the dev machine. Delivering Ignition through `qm set --args` (fw_cfg) is restricted by Proxmox to root@pam, so an API token cannot do it and OpenTofu cannot own that step; `scripts/deploy.sh` does it over root SSH from the dev machine instead.
+- Secrets are committed only as sops + age ciphertext (`secrets.enc.yaml`). The age key stays off the repo and off every VM; decryption happens on the dev machine at deploy time.
 - nginx sets `set_real_ip_from 0.0.0.0/0` to trust `CF-Connecting-IP`. This is safe only because flow 3 admits the cloudflared VM alone to port 8080; if that rule is dropped, any client can spoof its address and bypass the rate limits.
 - Logs the sites VM can delete are mirrored one-way to CT107.
 - No orchestrator: no control plane to attack.
@@ -39,5 +42,7 @@
 - Compromised sites VM can still serve malicious content until noticed.
 - Single Proxmox host is a single point of failure and of trust.
 - Cloudflare is a trusted third party.
-- The rendered `cloudflared.ign` holds the tunnel token in plaintext on the machine that renders it and on the Proxmox host that delivers it. It is gitignored; delete it after first boot.
+- The rendered Ignition (tunnel token, read-only Proxmox token) is streamed over SSH to the Proxmox host's snippets directory and deleted as soon as the VM has started, never written to the dev machine's disk (`scripts/deploy.sh`). During that window it sits in plaintext on the host, mode 0600.
+- The age private key is the single secret that unlocks every committed secret. Git history is permanent, so a leaked key exposes every past version; recovery is rotating every secret in `secrets.enc.yaml`. The passphrase-encrypted backup of the key must stay off the Proxmox host and the VMs.
+- Deploys use root SSH to the Proxmox host from the dev machine, so a compromised dev machine can already reach everything.
 - Egress allowlists for ghcr.io, docker.io, Cloudflare and FCOS image hosts are IP-based on CDNs, so exfiltration to any endpoint behind the same CDN is not blocked.
