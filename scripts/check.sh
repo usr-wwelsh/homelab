@@ -204,6 +204,15 @@ grep -q '^\s*if (\$scanner)' <<<"$omx" \
 
 grep -q '^UserNS=' <<<"$nq$aq$wq" \
   && { echo "pod members cannot set UserNS, container root already maps to the web user"; fail=1; }
+grep -q 'limit_req_zone \$binary_remote_addr zone=perapp:10m rate=60r/s;' <<<"$ngx" \
+  || { echo "nginx needs a higher-rate zone for apps that fetch many small files per page"; fail=1; }
+grep -q 'limit_req_status 429;' <<<"$ngx" \
+  || { echo "rate limiting must answer 429, not a misleading 503"; fail=1; }
+vit=$(awk '/server_name vitals.wwel.sh;/{f=1} f{print} f&&/^  }$/{exit}' <<<"$ngx")
+for v in "$vit" "$omx"; do
+  grep -q 'limit_req zone=perapp burst=' <<<"$v" \
+    || { echo "vitals and omnimux load many assets per page and must use the perapp zone"; fail=1; }
+done
 music_fs='.storage.filesystems[]? | select(.path == "/var/mnt/music")'
 jq -e "$music_fs | select(.device == \"/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-scsi1\" and .format == \"ext4\" and .label == \"music\")" <<<"$sites" >/dev/null \
   || { echo "sites VM must format the scsi1 data disk ext4 with label music at /var/mnt/music"; fail=1; }
