@@ -129,6 +129,7 @@ grep -qE '^Image=ghcr\.io/usr-wwelsh/vitalsvg:stable$' <<<"$(file_body "$sites" 
   || { echo "vitalsvg must follow the stable tag"; fail=1; }
 scripts/test-sync.sh || fail=1
 scripts/test-mirror.sh || fail=1
+scripts/test-firewall.sh || fail=1
 grep -q 'proxmox/hookscripts/suricata-mirror.sh' scripts/deploy.sh \
   || { echo "deploy.sh must ship the mirror hookscript to the Proxmox snippets dir"; fail=1; }
 grep -q -- '--hookscript local:snippets/suricata-mirror.sh' scripts/deploy.sh \

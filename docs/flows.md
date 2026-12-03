@@ -16,9 +16,9 @@ Internal addresses are not in this repo. Rules reference named aliases (`adguard
 | 8 | sites VM | config repo host | 443 | Signed config sync |
 | 9 | sites VM | Proxmox API (`pve_host`) | 8006 | vitalSVG, PVEAuditor token only |
 | 10 | sites VM | CT107 | log port | One-way audit/journald push |
-| 11 | both VMs | `pve_host` | 123/udp | Time sync (chrony points at the host) |
+| 11 | both VMs | KVM host clock | none | Time sync over the KVM PTP clock (chrony `PHC0`), no network path. The Fedora NTP pool is a blocked fallback |
 | 12 | both VMs | updates.coreos.fedoraproject.org | 443 | Zincati update check |
 | 13 | both VMs | FCOS image hosts | 443 | OS image download. TBD: verify on first VM with `rpm-ostree upgrade --check` |
 | 14 | cloudflared VM | docker.io | 443 | Image pull for cloudflared, digest-pinned |
 
-Explicitly denied: sites VM to cloudflared VM (any), cloudflared VM to anything else not listed, VM to LAN except #7, #9, #10, #11.
+Explicitly denied: sites VM to cloudflared VM (any), cloudflared VM to anything else not listed, VM to LAN except #7, #9, #10.

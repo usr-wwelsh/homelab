@@ -18,9 +18,9 @@ variable "sites_ip" {
   type = string
 }
 
-variable "vm_firewall_enabled" {
-  type    = bool
-  default = false
+variable "firewall_enforced" {
+  type    = list(string)
+  default = []
 }
 
 locals {
@@ -30,7 +30,7 @@ locals {
 resource "proxmox_virtual_environment_firewall_options" "sites" {
   node_name     = var.node_name
   vm_id         = proxmox_virtual_environment_vm.sites.vm_id
-  enabled       = var.vm_firewall_enabled
+  enabled       = contains(var.firewall_enforced, "sites")
   input_policy  = "DROP"
   output_policy = "DROP"
   dhcp          = true
@@ -40,7 +40,7 @@ resource "proxmox_virtual_environment_firewall_options" "sites" {
 resource "proxmox_virtual_environment_firewall_options" "cloudflared" {
   node_name     = var.node_name
   vm_id         = proxmox_virtual_environment_vm.cloudflared.vm_id
-  enabled       = var.vm_firewall_enabled
+  enabled       = contains(var.firewall_enforced, "cloudflared")
   input_policy  = "DROP"
   output_policy = "DROP"
   dhcp          = true
@@ -82,14 +82,6 @@ resource "proxmox_virtual_environment_firewall_rules" "sites" {
     dport   = "53"
     dest    = var.adguard_ip
     comment = "flows 7: dns"
-  }
-  rule {
-    type    = "out"
-    action  = "ACCEPT"
-    proto   = "udp"
-    dport   = "123"
-    dest    = var.pve_host_ip
-    comment = "flows 11: time"
   }
   rule {
     type    = "out"
@@ -136,14 +128,6 @@ resource "proxmox_virtual_environment_firewall_rules" "cloudflared" {
     dport   = "53"
     dest    = var.adguard_ip
     comment = "flows 7: dns"
-  }
-  rule {
-    type    = "out"
-    action  = "ACCEPT"
-    proto   = "udp"
-    dport   = "123"
-    dest    = var.pve_host_ip
-    comment = "flows 11: time"
   }
   rule {
     type    = "out"

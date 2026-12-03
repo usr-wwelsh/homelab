@@ -1,12 +1,12 @@
 mock_provider "proxmox" {}
 
 variables {
-  adguard_ip          = "198.51.100.10"
-  pve_host_ip         = "198.51.100.2"
-  dev_machine_ip      = "198.51.100.22"
-  cloudflared_ip      = "198.51.100.201"
-  sites_ip            = "198.51.100.202"
-  vm_firewall_enabled = true
+  adguard_ip        = "198.51.100.10"
+  pve_host_ip       = "198.51.100.2"
+  dev_machine_ip    = "198.51.100.22"
+  cloudflared_ip    = "198.51.100.201"
+  sites_ip          = "198.51.100.202"
+  firewall_enforced = ["sites", "cloudflared"]
 }
 
 run "both_vm_nics_go_through_the_firewall" {
@@ -68,9 +68,9 @@ run "sites_egress_reaches_only_the_listed_lan_hosts" {
       for r in proxmox_virtual_environment_firewall_rules.sites.rule : "${r.proto}/${r.dport}->${r.dest}"
       if r.type == "out" && r.action == "ACCEPT" && r.dest != null
       ]) == toset([
-      "udp/53->198.51.100.10", "tcp/53->198.51.100.10", "udp/123->198.51.100.2", "tcp/8006->198.51.100.2",
+      "udp/53->198.51.100.10", "tcp/53->198.51.100.10", "tcp/8006->198.51.100.2",
     ])
-    error_message = "sites may reach only AdGuard 53, the Proxmox host on 123/udp and 8006 (flows rows 7, 9, 11)"
+    error_message = "sites may reach only AdGuard 53 and the Proxmox API on 8006 (flows rows 7, 9), time comes from the KVM PTP clock"
   }
   assert {
     condition     = length([for r in proxmox_virtual_environment_firewall_rules.sites.rule : r if r.type == "out" && r.action == "ACCEPT" && r.dest == var.cloudflared_ip]) == 0
@@ -86,9 +86,9 @@ run "cloudflared_egress_is_tunnel_dns_time_and_the_sites_hop" {
       for r in proxmox_virtual_environment_firewall_rules.cloudflared.rule : "${r.proto}/${r.dport}->${r.dest}"
       if r.type == "out" && r.action == "ACCEPT" && r.dest != null
       ]) == toset([
-      "udp/53->198.51.100.10", "tcp/53->198.51.100.10", "udp/123->198.51.100.2", "tcp/8080->198.51.100.202",
+      "udp/53->198.51.100.10", "tcp/53->198.51.100.10", "tcp/8080->198.51.100.202",
     ])
-    error_message = "cloudflared may reach only AdGuard 53, the Proxmox host on 123/udp and the sites VM on 8080 (flows rows 3, 7, 11)"
+    error_message = "cloudflared may reach only AdGuard 53 and the sites VM on 8080 (flows rows 3, 7)"
   }
   assert {
     condition = alltrue([
@@ -125,15 +125,28 @@ run "private_ranges_are_dropped_before_443_is_opened_to_the_internet" {
   }
 }
 
-run "the_firewall_stays_off_until_it_is_deliberately_enabled" {
+run "each_vm_is_enforced_only_when_named_in_firewall_enforced" {
   command = plan
 
   variables {
-    vm_firewall_enabled = false
+    firewall_enforced = ["sites"]
+  }
+
+  assert {
+    condition     = proxmox_virtual_environment_firewall_options.sites.enabled == true && proxmox_virtual_environment_firewall_options.cloudflared.enabled == false
+    error_message = "only VMs named in firewall_enforced may be enforced, so rollout is staged one VM at a time"
+  }
+}
+
+run "nothing_is_enforced_by_default" {
+  command = plan
+
+  variables {
+    firewall_enforced = []
   }
 
   assert {
     condition     = proxmox_virtual_environment_firewall_options.sites.enabled == false && proxmox_virtual_environment_firewall_options.cloudflared.enabled == false
-    error_message = "vm_firewall_enabled=false must write the rules without enforcing them, so rollout is staged"
+    error_message = "an empty firewall_enforced must write the rules without enforcing them"
   }
 }
