@@ -342,8 +342,10 @@ grep -q 'SOPS: exec-env secrets.enc.yaml' "$stub/log" && grep -q 'qm start 202' 
   || { echo "deploy must load its own secrets through sops"; fail=1; }
 rm -rf "$stub"
 
-[[ $(grep -c 'ignore_changes = \[kvm_arguments, started\]' tofu/main.tf) -eq 2 ]] \
+[[ $(grep -cE 'ignore_changes = \[kvm_arguments, started(, hook_script_file_id)?\]' tofu/main.tf) -eq 2 ]] \
   || { echo "both VMs must ignore started so tofu never stops a running VM"; fail=1; }
+grep -q 'ignore_changes = \[kvm_arguments, started, hook_script_file_id\]' tofu/main.tf \
+  || { echo "sites must ignore hook_script_file_id, deploy.sh sets it as root and the tofu token cannot, so tofu would try to remove it"; fail=1; }
 
 tofu -chdir=tofu fmt -check -recursive || fail=1
 tofu -chdir=tofu init -backend=false -input=false >/dev/null

@@ -93,6 +93,6 @@ resource "proxmox_virtual_environment_vm" "sites" {
   }
 
   lifecycle {
-    ignore_changes = [kvm_arguments, started]
+    ignore_changes = [kvm_arguments, started, hook_script_file_id]
   }
 }
