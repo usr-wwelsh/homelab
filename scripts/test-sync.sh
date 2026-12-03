@@ -53,22 +53,26 @@ log_count() { grep -c "$1" "$t/log" || true; }
 run() {
   env PATH="$t/bin:$PATH" STUB_LOG="$t/log" GIT_ALLOW_PROTOCOL=file \
     SYNC_URL="$origin" SYNC_STATE="$t/state" SYNC_SIGNERS="$t/signers" \
-    SYNC_QUADLET_DIR="$t/q" SYNC_NGINX_DIR="$t/n" SYNC_QUADLET_BIN="$t/bin/quadlet" \
+    SYNC_QUADLET_DIR="$t/q" SYNC_NGINX_DIR="$t/n" SYNC_VECTOR_DIR="$t/v" SYNC_QUADLET_BIN="$t/bin/quadlet" \
     SYNC_NGINX_OWNER="$(id -un):$(id -gn)" SYNC_HEALTH_TIMEOUT=2 "$script"
 }
-mkdir -p "$t/q" "$t/n"
+mkdir -p "$t/q" "$t/n" "$t/v"
 : >"$t/log"
 
 printf 'Image=x@sha256:aa\n' >"$d/quadlets/nginx.container"
 printf 'Image=y:stable\n' >"$d/quadlets/vitalsvg.container"
 printf '[Pod]\nPodName=sites\n' >"$d/quadlets/sites.pod"
 echo v1 >"$d/nginx.conf"
+echo vec1 >"$d/vector.yaml"
+printf 'Image=v:1\n' >"$d/quadlets/vector.container"
 commit one; c1=$(head)
 
 ok "first signed commit must apply" run
 [[ $(applied) == "$c1" ]] || { echo "sync: applied commit must be recorded"; fail=1; }
 [[ $(cat "$t/n/nginx.conf" 2>/dev/null) == v1 ]] || { echo "sync: nginx.conf must be installed"; fail=1; }
 [[ -f $t/q/sites.pod && -f $t/q/vitalsvg.container ]] || { echo "sync: quadlets must be installed"; fail=1; }
+[[ $(cat "$t/v/vector.yaml" 2>/dev/null) == vec1 ]] || { echo "sync: vector.yaml must be installed"; fail=1; }
+[[ $(stat -c %a "$t/v/vector.yaml") == 444 ]] || { echo "sync: vector.yaml must be 0444"; fail=1; }
 [[ $(stat -c %a "$t/n/nginx.conf") == 444 ]] || { echo "sync: nginx.conf must be 0444"; fail=1; }
 
 : >"$t/log"
@@ -81,6 +85,14 @@ ok "config change must apply" run
 [[ $(applied) == "$c2" ]] || { echo "sync: second commit must be recorded"; fail=1; }
 grep -q 'restart nginx.service' "$t/log" || { echo "sync: changed nginx.conf must restart nginx"; fail=1; }
 grep -q 'restart vitalsvg.service' "$t/log" && { echo "sync: unchanged units must not restart"; fail=1; }
+
+echo vec2 >"$d/vector.yaml"; commit vectorchange; c2v=$(head)
+: >"$t/log"
+ok "vector.yaml change must apply" run
+[[ $(cat "$t/v/vector.yaml") == vec2 ]] || { echo "sync: changed vector.yaml must be installed"; fail=1; }
+grep -q 'restart vector.service' "$t/log" || { echo "sync: changed vector.yaml must restart vector"; fail=1; }
+grep -q 'restart nginx.service' "$t/log" && { echo "sync: vector.yaml change must not restart nginx"; fail=1; }
+c2=$c2v
 
 echo v3 >"$d/nginx.conf"; git -C "$origin" add -A; git -C "$origin" commit -q --no-gpg-sign -m unsigned
 no "unsigned commit must be refused" run

@@ -6,6 +6,7 @@ state=${SYNC_STATE:-/var/lib/homelab-sync}
 signers=${SYNC_SIGNERS:-/etc/homelab-sync/allowed_signers}
 qdir=${SYNC_QUADLET_DIR:-/etc/containers/systemd/users/1001}
 ndir=${SYNC_NGINX_DIR:-/var/home/web/nginx}
+vdir=${SYNC_VECTOR_DIR:-/var/home/web/vector}
 quadlet=${SYNC_QUADLET_BIN:-/usr/libexec/podman/quadlet}
 owner=${SYNC_NGINX_OWNER:-web:web}
 user=${SYNC_USER:-web}
@@ -61,6 +62,12 @@ rollout() {
     chown "$owner" "$ndir/nginx.conf.new"
     mv -f "$ndir/nginx.conf.new" "$ndir/nginx.conf"
     restart+=(nginx.service)
+  fi
+  if [[ ! -f $vdir/vector.yaml ]] || ! cmp -s "$dir/vector.yaml" "$vdir/vector.yaml"; then
+    install -m 444 "$dir/vector.yaml" "$vdir/vector.yaml.new"
+    chown "$owner" "$vdir/vector.yaml.new"
+    mv -f "$vdir/vector.yaml.new" "$vdir/vector.yaml"
+    restart+=(vector.service)
   fi
   as_user systemctl --user daemon-reload
   if printf '%s\n' "${restart[@]}" | grep -qx 'sites-pod.service'; then
