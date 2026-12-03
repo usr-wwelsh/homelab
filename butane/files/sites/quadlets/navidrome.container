@@ -2,8 +2,7 @@
 Description=Navidrome
 
 [Container]
-Image=docker.io/deluan/navidrome:latest
-AutoUpdate=registry
+Image=ghcr.io/usr-wwelsh/sites-navidrome@sha256:45a2bc8d7cfc3afd25f3cec57dfcd3cea363a16bac1ff09eb22ff0e0f646ff4b
 Pod=sites.pod
 Volume=/var/mnt/music/music:/music:ro,z
 Volume=/var/mnt/music/navidrome:/data:Z
