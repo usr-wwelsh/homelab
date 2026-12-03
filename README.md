@@ -57,7 +57,7 @@ flowchart TD
 - [x] Hand-built FCOS VMs running vitalSVG via cloudflared and nginx
 - [x] Butane + OpenTofu, rebuild once from nothing
 - [ ] Config sync timer with signature verification, tag-to-ghcr app deploys
-- [ ] Research Digest
+- [x] Research Digest
 - [ ] omniMux and Navidrome
 - [ ] Cut public hostnames over from the old LXCs
 
