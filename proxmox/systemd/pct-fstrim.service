@@ -1,0 +1,6 @@
+[Unit]
+Description=Trim free space in every running container
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'pct list | while read id st rest; do [ "$$st" = running ] && pct fstrim "$$id"; done; true'
