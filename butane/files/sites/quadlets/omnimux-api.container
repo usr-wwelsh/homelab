@@ -6,7 +6,6 @@ After=navidrome.service
 Image=ghcr.io/usr-wwelsh/omnimux-api:stable
 AutoUpdate=registry
 Pod=sites.pod
-UserNS=keep-id
 Volume=/var/mnt/music/music:/music:z
 Volume=/var/mnt/music/omnimux:/data:Z
 Environment=NAVIDROME_URL=http://127.0.0.1:4533

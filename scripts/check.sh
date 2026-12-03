@@ -158,7 +158,7 @@ grep -q '^EnvironmentFile=/etc/omnimux/api.env$' <<<"$aq" \
 grep -qE 'UPDATER_TOKEN|omnimux-updater' <<<"$aq$nq" \
   && { echo "the opt-in updater is gone, quadlets must not reference it"; fail=1; }
 for q in "$nq" "$aq"; do
-  for k in Pod=sites.pod UserNS=keep-id DropCapability=ALL NoNewPrivileges=true ReadOnly=true; do
+  for k in Pod=sites.pod DropCapability=ALL NoNewPrivileges=true ReadOnly=true; do
     grep -q "^$k$" <<<"$q" || { echo "omniMux quadlets must set $k"; fail=1; }
   done
 done
@@ -190,6 +190,8 @@ grep -q 'proxy_set_header X-Forwarded-Proto https;' <<<"$omx" \
 grep -q '^\s*if (\$scanner)' <<<"$omx" \
   || { echo "omnimux vhost must keep the scanner 444 rule"; fail=1; }
 
+grep -q '^UserNS=' <<<"$nq$aq$wq" \
+  && { echo "pod members cannot set UserNS, container root already maps to the web user"; fail=1; }
 music_fs='.storage.filesystems[]? | select(.path == "/var/mnt/music")'
 jq -e "$music_fs | select(.device == \"/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-scsi1\" and .format == \"ext4\" and .label == \"music\")" <<<"$sites" >/dev/null \
   || { echo "sites VM must format the scsi1 data disk ext4 with label music at /var/mnt/music"; fail=1; }

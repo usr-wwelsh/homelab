@@ -4,7 +4,6 @@ Description=Navidrome
 [Container]
 Image=docker.io/deluan/navidrome@sha256:b14a6acb5cd5ee73f3a13d63d8d68ede82dedb796aa522fbada94769d990cf0b
 Pod=sites.pod
-UserNS=keep-id
 Volume=/var/mnt/music/music:/music:ro,z
 Volume=/var/mnt/music/navidrome:/data:Z
 Environment="ND_SCANSCHEDULE=@every 1h"
