@@ -1,0 +1,53 @@
+data_dir: /var/lib/vector
+
+sources:
+  journal:
+    type: journald
+    journal_directory: /var/log/journal
+
+transforms:
+  drop_self:
+    type: filter
+    inputs: [journal]
+    condition: '!includes(["systemd-openobserve", "systemd-vector"], .SYSLOG_IDENTIFIER)'
+  split:
+    type: route
+    inputs: [drop_self]
+    route:
+      nginx_access: '.SYSLOG_IDENTIFIER == "systemd-nginx" && starts_with(string!(.message), "{")'
+  nginx_access:
+    type: remap
+    inputs: [split.nginx_access]
+    source: |
+      parsed = parse_json!(.message)
+      . = object!(parsed)
+      ._timestamp = to_unix_timestamp(parse_timestamp!(.t, format: "%+"), unit: "microseconds")
+  journal_time:
+    type: remap
+    inputs: [split._unmatched]
+    source: |
+      ._timestamp = to_unix_timestamp(timestamp!(.timestamp), unit: "microseconds")
+
+sinks:
+  o2_nginx:
+    type: http
+    inputs: [nginx_access]
+    uri: http://127.0.0.1:5080/api/default/nginx/_json
+    method: post
+    encoding:
+      codec: json
+    auth:
+      strategy: basic
+      user: ${ZO_ROOT_USER_EMAIL}
+      password: ${ZO_ROOT_USER_PASSWORD}
+  o2_journal:
+    type: http
+    inputs: [journal_time]
+    uri: http://127.0.0.1:5080/api/default/journal/_json
+    method: post
+    encoding:
+      codec: json
+    auth:
+      strategy: basic
+      user: ${ZO_ROOT_USER_EMAIL}
+      password: ${ZO_ROOT_USER_PASSWORD}

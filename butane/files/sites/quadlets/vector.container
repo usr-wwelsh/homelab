@@ -1,0 +1,27 @@
+[Unit]
+Description=Vector log shipper
+After=openobserve.service
+
+[Container]
+Image=docker.io/timberio/vector:0.63.0-debian@sha256:66a72f7c2ba5e0a8a188cf8d5ea50eb7f9802b24150190fed33e577eb60bba54
+Pod=sites.pod
+Exec=--config /etc/vector/vector.yaml
+Volume=/var/home/web/vector/vector.yaml:/etc/vector/vector.yaml:ro,Z
+Volume=/var/log/journal:/var/log/journal:ro
+Volume=vector-data:/var/lib/vector
+Environment=ZO_ROOT_USER_EMAIL=admin@sites.local
+Environment=VECTOR_LOG=warn
+EnvironmentFile=/etc/openobserve/root.env
+GroupAdd=keep-groups
+SecurityLabelDisable=true
+PodmanArgs=--memory=256m
+ReadOnly=true
+DropCapability=ALL
+NoNewPrivileges=true
+Tmpfs=/tmp
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target

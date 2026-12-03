@@ -1,0 +1,64 @@
+tests:
+  - name: nginx access lines become structured events with the request time
+    inputs:
+      - insert_at: drop_self
+        type: log
+        log_fields:
+          SYSLOG_IDENTIFIER: systemd-nginx
+          message: '{"t":"2026-12-03T19:36:35+00:00","ip":"203.0.113.9","host":"vitals.wwel.sh","method":"GET","uri":"/x","status":404,"bytes":12,"ua":"curl","rt":0.001}'
+    outputs:
+      - extract_from: nginx_access
+        conditions:
+          - type: vrl
+            source: '.status == 404 && .ip == "203.0.113.9" && .host == "vitals.wwel.sh" && ._timestamp == 1796326595000000'
+  - name: nginx error lines stay in the journal stream
+    inputs:
+      - insert_at: drop_self
+        type: log
+        log_fields:
+          SYSLOG_IDENTIFIER: systemd-nginx
+          message: "2026/12/03 [warn] upstream slow"
+    outputs:
+      - extract_from: journal_time
+        conditions:
+          - type: vrl
+            source: '.message == "2026/12/03 [warn] upstream slow"'
+  - name: other units go to the journal stream untouched
+    inputs:
+      - insert_at: drop_self
+        type: log
+        log_fields:
+          SYSLOG_IDENTIFIER: sshd
+          message: "Accepted publickey for core"
+    outputs:
+      - extract_from: journal_time
+        conditions:
+          - type: vrl
+            source: '.message == "Accepted publickey for core"'
+  - name: openobserve and vector logs are dropped so they cannot feed themselves
+    inputs:
+      - insert_at: drop_self
+        type: log
+        log_fields:
+          SYSLOG_IDENTIFIER: systemd-openobserve
+          message: "GET /web HTTP/1.1"
+      - insert_at: drop_self
+        type: log
+        log_fields:
+          SYSLOG_IDENTIFIER: systemd-vector
+          message: "sink error"
+    no_outputs_from:
+      - split.nginx_access
+      - journal_time
+  - name: journal events carry a microsecond timestamp for openobserve
+    inputs:
+      - insert_at: journal_time
+        type: vrl
+        source: |
+          .message = "hello"
+          .timestamp = t'2026-12-03T19:36:35Z'
+    outputs:
+      - extract_from: journal_time
+        conditions:
+          - type: vrl
+            source: '._timestamp == 1796326595000000'

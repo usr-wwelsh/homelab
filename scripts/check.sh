@@ -251,6 +251,20 @@ grep -qE '^Environment=ZO_ROOT_USER_PASSWORD' <<<"$oq" \
   && { echo "the OpenObserve root password must come from the rendered env file, never the quadlet"; fail=1; }
 file_body "$sites" /etc/containers/systemd/users/1001/sites.pod | grep -qx 'PublishPort=5080:5080' \
   || { echo "sites.pod must publish the OpenObserve UI on 5080, the firewall limits it to the dev machine"; fail=1; }
+vcq=$(file_body "$sites" /etc/containers/systemd/users/1001/vector.container 2>/dev/null || true)
+for k in Pod=sites.pod DropCapability=ALL NoNewPrivileges=true ReadOnly=true GroupAdd=keep-groups EnvironmentFile=/etc/openobserve/root.env Volume=/var/log/journal:/var/log/journal:ro Volume=/var/home/web/vector/vector.yaml:/etc/vector/vector.yaml:ro,Z; do
+  grep -qxF "$k" <<<"$vcq" || { echo "vector.container must set $k"; fail=1; }
+done
+grep -qE '^Image=docker\.io/timberio/vector:[0-9.]+-debian@sha256:[0-9a-f]{64}$' <<<"$vcq" \
+  || { echo "vector must be the debian variant, the journald source needs journalctl, pinned by version and digest"; fail=1; }
+grep -q '^Volume=.*:/var/log/journal' <<<"$vcq" && ! grep -qx 'Volume=/var/log/journal:/var/log/journal:ro' <<<"$vcq" \
+  && { echo "the journal must be mounted read-only"; fail=1; }
+jq -e '.passwd.users[] | select(.name == "web" and (.groups // [] | index("systemd-journal")))' <<<"$sites" >/dev/null \
+  || { echo "web must be in systemd-journal so vector can read the journal through keep-groups"; fail=1; }
+[[ $(jq -r '[.passwd.users[] | select(.groups // [] | index("systemd-journal")) | .name] | join(",")' <<<"$sites") == web ]] \
+  || { echo "only web may join systemd-journal"; fail=1; }
+has_file "$sites" /var/home/web/vector/vector.yaml || { echo "sites VM must ship the vector config"; fail=1; }
+scripts/test-vector.sh >/dev/null 2>&1 || { echo "vector config must pass scripts/test-vector.sh"; fail=1; }
 file_body "$sites" /etc/containers/systemd/users/1001/sites.pod | grep -q '^AddHost=omnimux-api:127.0.0.1$' \
   || { echo "sites pod must resolve omnimux-api to localhost for the web image's proxy_pass"; fail=1; }
 ngx=$(file_body "$sites" /var/home/web/nginx/nginx.conf)
