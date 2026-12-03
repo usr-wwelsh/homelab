@@ -1,0 +1,86 @@
+provider "proxmox" {}
+
+variable "node_name" {
+  type    = string
+  default = "wwel"
+}
+
+locals {
+  fcos_image = "local:import/fedora-coreos-45.20261030.3.1-qemu.x86_64.qcow2"
+}
+
+resource "proxmox_virtual_environment_vm" "cloudflared" {
+  vm_id         = 201
+  name          = "cloudflared"
+  node_name     = var.node_name
+  started       = false
+  boot_order    = ["scsi0"]
+  scsi_hardware = "virtio-scsi-pci"
+
+  operating_system {
+    type = "l26"
+  }
+
+  cpu {
+    cores = 1
+  }
+
+  memory {
+    dedicated = 1024
+  }
+
+  network_device {
+    bridge   = "vmbr0"
+    firewall = true
+  }
+
+  disk {
+    datastore_id = "local-lvm"
+    interface    = "scsi0"
+    size         = 10
+    file_format  = "raw"
+    import_from  = local.fcos_image
+  }
+
+  lifecycle {
+    ignore_changes = [kvm_arguments, started]
+  }
+}
+
+resource "proxmox_virtual_environment_vm" "sites" {
+  vm_id         = 202
+  name          = "sites"
+  node_name     = var.node_name
+  started       = false
+  boot_order    = ["scsi0"]
+  scsi_hardware = "virtio-scsi-pci"
+
+  operating_system {
+    type = "l26"
+  }
+
+  cpu {
+    cores = 2
+  }
+
+  memory {
+    dedicated = 6144
+  }
+
+  network_device {
+    bridge   = "vmbr0"
+    firewall = false
+  }
+
+  disk {
+    datastore_id = "local-lvm"
+    interface    = "scsi0"
+    size         = 10
+    file_format  = "raw"
+    import_from  = local.fcos_image
+  }
+
+  lifecycle {
+    ignore_changes = [kvm_arguments, started]
+  }
+}

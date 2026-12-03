@@ -76,8 +76,26 @@ grep -q 'SKIP_TLS=true' <<<"$vq" \
 has_file "$sites" /var/home/web/pve-root-ca.pem \
   || { echo "sites VM must ship the pinned Proxmox CA"; fail=1; }
 
+grep -q '^EnvironmentFile=/etc/vitalsvg/pve.env$' <<<"$vq" \
+  || { echo "vitalsvg must read Proxmox credentials from the rendered env file"; fail=1; }
+grep -qE '^Secret=|^Environment=.*TOKEN' <<<"$vq" \
+  && { echo "vitalsvg quadlet must not embed or depend on hand-made secrets"; fail=1; }
+
 jq -e '.systemd.units[]? | select(.name == "sshd.service" and .mask == true)' <<<"$sites" >/dev/null \
   && { echo "sites VM must keep sshd"; fail=1; }
+
+sites_env="PVE_HOST=pve.example:8006 PVE_TOKEN_ID=audit@pve!vitals PVE_TOKEN_SECRET=00000000-aaaa-bbbb-cccc-dddddddddddd"
+rendered_sites=$(env $sites_env scripts/render-sites.sh 2>/dev/null || true)
+jq -e '.storage.files[] | select(.path == "/etc/vitalsvg/pve.env" and .mode == 256 and .user.name == "web")' <<<"$rendered_sites" >/dev/null 2>&1 \
+  || { echo "rendered sites config must carry a 0400 web-owned Proxmox env file"; fail=1; }
+env_body=$(jq -r '.storage.files[]? | select(.path == "/etc/vitalsvg/pve.env") | .contents.source' <<<"$rendered_sites" 2>/dev/null | sed 's/^data:,//' | python3 -c 'import sys,urllib.parse;sys.stdout.write(urllib.parse.unquote(sys.stdin.read()))')
+for k in VITALSVG_PROXMOX_HOST VITALSVG_PROXMOX_TOKEN_ID VITALSVG_PROXMOX_TOKEN_SECRET; do
+  grep -q "^$k=." <<<"$env_body" || { echo "rendered env file missing $k"; fail=1; }
+done
+PVE_HOST=pve.example:8006 PVE_TOKEN_ID=audit@pve!vitals PVE_TOKEN_SECRET=$'x\nEVIL=1' scripts/render-sites.sh >/dev/null 2>&1 \
+  && { echo "render-sites must reject values with newlines"; fail=1; }
+env -u PVE_TOKEN_SECRET PVE_HOST=pve.example:8006 PVE_TOKEN_ID=audit@pve!vitals scripts/render-sites.sh >/dev/null 2>&1 \
+  && { echo "render-sites must require all three values"; fail=1; }
 
 rendered=$(TUNNEL_TOKEN=dummy-token scripts/render-cloudflared.sh)
 jq -e '.storage.files[] | select(.path == "/etc/cloudflared/token.env" and .mode == 256 and .user.name == "tunnel")' <<<"$rendered" >/dev/null \
@@ -89,6 +107,18 @@ if file_body "$cf" /etc/containers/systemd/users/1001/cloudflared.container | gr
 fi
 git check-ignore -q x.ign || { echo "*.ign must be gitignored"; fail=1; }
 
+grep -qE '^\s+age:\s+age1[a-z0-9]{50,}' .sops.yaml 2>/dev/null \
+  || { echo ".sops.yaml must name an age recipient"; fail=1; }
+grep -q 'sops exec-env secrets.enc.yaml' scripts/with-secrets.sh 2>/dev/null \
+  || { echo "scripts/with-secrets.sh must run commands under sops exec-env"; fail=1; }
+[[ -x scripts/with-secrets.sh ]] || { echo "scripts/with-secrets.sh must be executable"; fail=1; }
+git check-ignore -q secrets.yaml || { echo "plaintext secrets.yaml must be gitignored"; fail=1; }
+while IFS= read -r f; do
+  grep -q '^sops:' "$f" && ! grep -qvE '^(sops:|  |#|$|[A-Za-z0-9_]+: ENC\[)' "$f" \
+    || { echo "$f must be fully sops-encrypted"; fail=1; }
+done < <(git ls-files '*.enc.yaml')
+[[ -n $(git ls-files 'secrets.enc.yaml') ]] || { echo "secrets.enc.yaml must be committed"; fail=1; }
+
 if git grep -nIE '(eyJ[A-Za-z0-9_-]{20,}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\b(10|192\.168|172\.(1[6-9]|2[0-9]|3[01]))\.[0-9]+\.[0-9]+)' -- butane tofu docs >/dev/null; then
   echo "secret or private address committed"; fail=1
 fi
@@ -97,8 +127,51 @@ if grep -hE '^\s*-?\s*uses:' .github/workflows/*.yml | grep -vqE 'uses: [^@ ]+@[
   echo "workflow actions must be pinned to a full commit SHA"; fail=1
 fi
 
+stub=$(mktemp -d)
+printf '#!/usr/bin/env bash\nexit 0\n' >"$stub/tofu"
+cat >"$stub/ssh" <<'EOF'
+#!/usr/bin/env bash
+echo "ARGS: $*" >>"$STUB_LOG"
+if [[ "$*" == *"qm status"* ]]; then echo "status: ${STUB_STATUS:-stopped}"
+elif [[ "$*" == *"cat >"* ]]; then cat >>"$STUB_LOG"; fi
+EOF
+chmod +x "$stub/tofu" "$stub/ssh"
+deploy() { env PATH="$stub:$PATH" STUB_LOG="$stub/log" $sites_env TUNNEL_TOKEN=dummy-token "$@"; }
+ign_list() { find . -maxdepth 1 -name '*.ign' | sort; }
+ign_before=$(ign_list)
+: >"$stub/log"; deploy scripts/deploy.sh sites >/dev/null 2>&1 || true
+grep -q 'root@pve.example qm set 202 --args .-fw_cfg name=opt/com.coreos/config,file=/var/lib/vz/snippets/sites.ign. && qm start 202' "$stub/log" \
+  || { echo "deploy must attach sites.ign to VM 202 and start it"; fail=1; }
+[[ $(grep -c '^ARGS:.*ControlMaster=auto.*ControlPersist' "$stub/log") -eq $(grep -c '^ARGS:' "$stub/log") ]] \
+  || { echo "deploy must share one ssh connection so the password is asked once"; fail=1; }
+grep -q 'rm -f /var/lib/vz/snippets/sites.ign' "$stub/log" \
+  || { echo "deploy must delete the snippet after starting"; fail=1; }
+grep -q 'VITALSVG_PROXMOX_TOKEN_SECRET' "$stub/log" \
+  || { echo "deploy must stream the rendered ignition to the host"; fail=1; }
+: >"$stub/log"; deploy scripts/deploy.sh cloudflared >/dev/null 2>&1 || true
+grep -q 'qm set 201 --args' "$stub/log" || { echo "deploy must attach cloudflared.ign to VM 201"; fail=1; }
+[[ $ign_before == "$(ign_list)" ]] || { echo "deploy must not leave ignition files on the dev machine"; fail=1; }
+: >"$stub/log"; STUB_STATUS=running deploy scripts/deploy.sh sites >/dev/null 2>&1 || true
+grep -qE 'qm start|cat >' "$stub/log" && { echo "deploy must not touch a VM that is not stopped"; fail=1; }
+deploy scripts/deploy.sh bogus >/dev/null 2>&1 && { echo "deploy must reject unknown targets"; fail=1; }
+cat >"$stub/sops" <<'EOF'
+#!/usr/bin/env bash
+echo "SOPS: $1 $2" >>"$STUB_LOG"
+export PVE_HOST=pve.example:8006 PVE_TOKEN_ID=audit@pve!vitals PVE_TOKEN_SECRET=00000000-aaaa-bbbb-cccc-dddddddddddd TUNNEL_TOKEN=dummy-token
+exec bash -c "$3"
+EOF
+chmod +x "$stub/sops"
+: >"$stub/log"; env -u PVE_HOST PATH="$stub:$PATH" STUB_LOG="$stub/log" scripts/deploy.sh sites >/dev/null 2>&1 || true
+grep -q 'SOPS: exec-env secrets.enc.yaml' "$stub/log" && grep -q 'qm start 202' "$stub/log" \
+  || { echo "deploy must load its own secrets through sops"; fail=1; }
+rm -rf "$stub"
+
+[[ $(grep -c 'ignore_changes = \[kvm_arguments, started\]' tofu/main.tf) -eq 2 ]] \
+  || { echo "both VMs must ignore started so tofu never stops a running VM"; fail=1; }
+
 tofu -chdir=tofu fmt -check -recursive || fail=1
 tofu -chdir=tofu init -backend=false -input=false >/dev/null
 tofu -chdir=tofu validate || fail=1
+tofu -chdir=tofu test >/dev/null || { echo "tofu tests failed"; fail=1; }
 
 exit $fail

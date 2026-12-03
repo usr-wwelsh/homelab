@@ -81,9 +81,7 @@ storage:
           Environment=VITALSVG_DATA_DIR=/data
           Environment=VITALSVG_DOCKER_ENABLED=false
           Environment=SSL_CERT_FILE=/etc/pve-ca.pem
-          Secret=pve_host,type=env,target=VITALSVG_PROXMOX_HOST
-          Secret=pve_token_id,type=env,target=VITALSVG_PROXMOX_TOKEN_ID
-          Secret=pve_token_secret,type=env,target=VITALSVG_PROXMOX_TOKEN_SECRET
+          EnvironmentFile=/etc/vitalsvg/pve.env
           ReadOnly=true
           DropCapability=ALL
           NoNewPrivileges=true
