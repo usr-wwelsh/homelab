@@ -1,7 +1,7 @@
 # homelab
 
 [![Read about the commits](https://img.shields.io/badge/commits-code%20blog-1a1a1a?style=flat-square)](https://wwel.sh/digest.html?repo=homelab)
-[![CI](https://github.com/usr-wwelsh/homelab/actions/workflows/ci.yml/badge.svg)](https://github.com/usr-wwelsh/homelab/actions/workflows/ci.yml)
+[![CI](https://github.com/usr-wwelsh/homelab/actions/workflows/ci.yml/badge.svg?style=flat-square)](https://github.com/usr-wwelsh/homelab/actions/workflows/ci.yml)
 
 Hardened, declarative hosting for public sites on a Proxmox homelab. Public workloads run in their own Fedora CoreOS VMs instead of sharing the host kernel through LXCs. Everything is code: OpenTofu provisions, Butane/Ignition configures, rootless podman quadlets run the services.
 
@@ -47,8 +47,10 @@ flowchart TD
 | `tofu/` | OpenTofu: VMs and disks, tested with `tofu test` |
 | `butane/` | Butane to Ignition: per-VM OS config |
 | `scripts/deploy.sh` | One-command build: `tofu apply`, then Ignition delivery and start |
+| `images/nginx/` | Patched, digest-pinned nginx image, built and scanned in CI |
 | `secrets.enc.yaml` | sops + age encrypted secrets |
 | `scripts/check.sh` | Local and CI validation |
+| `.github/workflows/` | CI: checks, SBOM, image vulnerability scans |
 
 ## Build order
 
@@ -76,4 +78,4 @@ CI runs it on every push and PR, plus grype image scans and an SBOM for each pin
 
 ## License
 
-MIT
+[MIT](LICENSE)
