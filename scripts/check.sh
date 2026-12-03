@@ -50,6 +50,19 @@ grep -q "^Tmpfs=/var/lib/nginx/tmp:mode=1777$" <<<"$nginx_q" \
 grep -q "^Volume=/var/home/web/nginx/nginx.conf:/etc/nginx/nginx.conf:ro,Z$" <<<"$nginx_q" \
   || { echo "nginx quadlet must mount the web-owned config with ,Z"; fail=1; }
 
+ngx_conf=$(file_body "$sites" /var/home/web/nginx/nginx.conf)
+hc_server=$(awk '/listen 127\.0\.0\.1:9199;/{f=1} f{print} f&&/^  }$/{exit}' <<<"$ngx_conf")
+grep -q 'location = /healthz' <<<"$hc_server" && grep -q 'return 200' <<<"$hc_server" \
+  || { echo "nginx must answer /healthz itself on a loopback-only listener, so its health never depends on a backend"; fail=1; }
+grep -q 'return 444;' <<<"$hc_server" \
+  || { echo "the health listener must drop everything except /healthz"; fail=1; }
+grep -qE 'listen (0\.0\.0\.0:|\*:)?9199' <<<"$ngx_conf" \
+  && { echo "the health listener must bind 127.0.0.1 only, never the pod's published address"; fail=1; }
+grep -q '^HealthCmd=wget -qO- http://127.0.0.1:9199/healthz -T 2 || exit 1$' <<<"$nginx_q" \
+  || { echo "nginx health check must hit its own loopback /healthz, a bare 127.0.0.1:8080 request is dropped by the 444 catch-all and can never pass"; fail=1; }
+grep -qE '^PublishPort=9199' <<<"$(file_body "$sites" /etc/containers/systemd/users/1001/sites.pod)" \
+  && { echo "the health port must never be published"; fail=1; }
+
 df=images/nginx/Dockerfile
 [ -f "$df" ] || { echo "patched nginx image needs $df"; fail=1; }
 if [ -f "$df" ]; then
@@ -130,6 +143,18 @@ grep -qE '^Image=ghcr\.io/usr-wwelsh/vitalsvg:stable$' <<<"$(file_body "$sites" 
 scripts/test-sync.sh || fail=1
 scripts/test-mirror.sh || fail=1
 scripts/test-firewall.sh || fail=1
+scripts/test-image-changed.sh || fail=1
+bi=$(awk '/^  built-images:/{f=1;next} f&&/^  [a-z]/{exit} f{print}' .github/workflows/ci.yml)
+grep -q 'fetch-depth: 0' <<<"$bi" \
+  || { echo "built-images needs full history so the changed-image range diff works"; fail=1; }
+grep -qF '[[ $GITHUB_EVENT_NAME != push ]] || scripts/image-changed.sh "$IMAGE" "$BEFORE" "$GITHUB_SHA"' <<<"$bi" \
+  || { echo "built-images must ask scripts/image-changed.sh whether images/<name> changed"; fail=1; }
+grep -E "^\s+- if: .*github.ref == 'refs/heads/main'" <<<"$bi" | grep -q "steps.changed.outputs.changed == 'true'" \
+  || { echo "an image must be published only on main and only when its own images/<name> changed"; fail=1; }
+[[ $(grep -c "steps.changed.outputs.changed == 'true'" <<<"$bi") -ge 3 ]] \
+  || { echo "an unchanged image must skip build, scan and publish on push"; fail=1; }
+grep -qF '[[ $GITHUB_EVENT_NAME != push ]]' <<<"$bi" \
+  || { echo "pull requests and the weekly schedule must still build and scan every image"; fail=1; }
 grep -q 'proxmox/hookscripts/suricata-mirror.sh' scripts/deploy.sh \
   || { echo "deploy.sh must ship the mirror hookscript to the Proxmox snippets dir"; fail=1; }
 grep -q -- '--hookscript local:snippets/suricata-mirror.sh' scripts/deploy.sh \
