@@ -35,86 +35,68 @@ storage:
         name: web
       mode: 0444
       contents:
-        local: files/nginx.conf
+        local: files/sites/nginx.conf
     - path: /etc/containers/systemd/users/1001/sites.pod
       contents:
-        inline: |
-          [Pod]
-          PodName=sites
-          PublishPort=8080:8080
+        local: files/sites/quadlets/sites.pod
     - path: /etc/containers/systemd/users/1001/nginx.container
       contents:
-        inline: |
-          [Unit]
-          Description=nginx front for public sites
-
-          [Container]
-          Image=ghcr.io/usr-wwelsh/sites-nginx@sha256:bf160a4e97e4c500868909562055d67f9092175b0e0ed7712a2ce798a4a709bc
-          Pod=sites.pod
-          Volume=/var/home/web/nginx/nginx.conf:/etc/nginx/nginx.conf:ro,Z
-          ReadOnly=true
-          DropCapability=ALL
-          NoNewPrivileges=true
-          Tmpfs=/tmp
-          Tmpfs=/var/cache/nginx:mode=1777
-          Tmpfs=/var/lib/nginx/tmp:mode=1777
-          HealthCmd=wget -qO- http://127.0.0.1:8080/ -T 2 || exit 1
-          HealthInterval=30s
-
-          [Service]
-          Restart=always
-
-          [Install]
-          WantedBy=default.target
+        local: files/sites/quadlets/nginx.container
     - path: /etc/containers/systemd/users/1001/vitalsvg.container
       contents:
-        inline: |
-          [Unit]
-          Description=vitalSVG health badges
-
-          [Container]
-          Image=ghcr.io/usr-wwelsh/vitalsvg:stable
-          AutoUpdate=registry
-          Pod=sites.pod
-          Volume=vitalsvg-data:/data
-          Volume=/var/home/web/pve-root-ca.pem:/etc/pve-ca.pem:ro,Z
-          Environment=VITALSVG_PORT=9100
-          Environment=VITALSVG_DATA_DIR=/data
-          Environment=VITALSVG_DOCKER_ENABLED=false
-          Environment=SSL_CERT_FILE=/etc/pve-ca.pem
-          EnvironmentFile=/etc/vitalsvg/pve.env
-          ReadOnly=true
-          DropCapability=ALL
-          NoNewPrivileges=true
-          Tmpfs=/tmp
-
-          [Service]
-          Restart=always
-
-          [Install]
-          WantedBy=default.target
+        local: files/sites/quadlets/vitalsvg.container
     - path: /etc/containers/systemd/users/1001/research-digest.container
       contents:
+        local: files/sites/quadlets/research-digest.container
+    - path: /usr/local/bin/homelab-sync
+      mode: 0755
+      contents:
+        local: files/homelab-sync.sh
+    - path: /etc/homelab-sync/allowed_signers
+      mode: 0444
+      contents:
+        local: files/allowed_signers
+    - path: /etc/systemd/user/podman-auto-update.timer.d/interval.conf
+      contents:
         inline: |
-          [Unit]
-          Description=Research Digest
-
-          [Container]
-          Image=ghcr.io/usr-wwelsh/research-digest:0.1.4@sha256:6189ee29f1b550e218cd12180720a7196fa88fb084d1798195a7ca7597ef12ae
-          Pod=sites.pod
-          Environment=ADDR=127.0.0.1:9101
-          ReadOnly=true
-          DropCapability=ALL
-          NoNewPrivileges=true
-          Tmpfs=/tmp
-
-          [Service]
-          Restart=always
-
-          [Install]
-          WantedBy=default.target
+          [Timer]
+          OnCalendar=
+          OnCalendar=*:0/10
+          RandomizedDelaySec=60
+  links:
+    - path: /etc/systemd/user/timers.target.wants/podman-auto-update.timer
+      target: /usr/lib/systemd/user/podman-auto-update.timer
 systemd:
   units:
+    - name: homelab-sync.service
+      contents: |
+        [Unit]
+        Description=Apply signed config from the homelab repo
+        After=network-online.target user@1001.service
+        Wants=network-online.target
+
+        [Service]
+        Type=oneshot
+        ExecStart=/usr/local/bin/homelab-sync
+        StateDirectory=homelab-sync
+        NoNewPrivileges=true
+        PrivateTmp=true
+        ProtectSystem=strict
+        ReadWritePaths=/etc/containers/systemd/users/1001 /var/home/web /run/user/1001
+        TimeoutStartSec=5min
+    - name: homelab-sync.timer
+      enabled: true
+      contents: |
+        [Unit]
+        Description=Poll the homelab repo for signed config
+
+        [Timer]
+        OnBootSec=3min
+        OnUnitActiveSec=5min
+        RandomizedDelaySec=30
+
+        [Install]
+        WantedBy=timers.target
     - name: multi-user.target
       dropins:
         - name: wants-network-online.conf

@@ -86,8 +86,10 @@ grep -qE '^Secret=|^Environment=.*TOKEN' <<<"$vq" \
 rq=$(file_body "$sites" /etc/containers/systemd/users/1001/research-digest.container)
 grep -qE '^Image=ghcr\.io/usr-wwelsh/research-digest:' <<<"$rq" \
   || { echo "research-digest must run the ghcr image"; fail=1; }
-grep -qE '^Image=ghcr\.io/usr-wwelsh/research-digest:[0-9.]+@sha256:[0-9a-f]{64}$' <<<"$rq" \
-  || { echo "research-digest image must be pinned by version and digest"; fail=1; }
+grep -qE '^Image=ghcr\.io/usr-wwelsh/research-digest:stable$' <<<"$rq" \
+  || { echo "research-digest must follow the stable tag"; fail=1; }
+grep -q '^AutoUpdate=registry$' <<<"$rq" \
+  || { echo "research-digest must track its stable tag with AutoUpdate=registry"; fail=1; }
 grep -q '^Environment=ADDR=127.0.0.1:9101$' <<<"$rq" \
   || { echo "research-digest must listen on 127.0.0.1:9101, nginx owns 8080 in the pod"; fail=1; }
 for k in ReadOnly=true DropCapability=ALL NoNewPrivileges=true; do
@@ -97,6 +99,39 @@ file_body "$sites" /var/home/web/nginx/nginx.conf | grep -qE 'proxy_pass http://
   || { echo "nginx must proxy research.wwel.sh to 127.0.0.1:9101"; fail=1; }
 file_body "$sites" /var/home/web/nginx/nginx.conf | grep -q 'server_name research.wwel.sh;' \
   || { echo "nginx must serve research.wwel.sh"; fail=1; }
+
+jq -e '.storage.files[] | select(.path == "/usr/local/bin/homelab-sync" and .mode == 493)' <<<"$sites" >/dev/null \
+  || { echo "sites VM must ship an executable homelab-sync"; fail=1; }
+file_body "$sites" /etc/homelab-sync/allowed_signers | grep -qE '^[^ ]+ namespaces="git" ssh-ed25519 [A-Za-z0-9+/]+$' \
+  || { echo "allowed_signers must pin ed25519 signers for the git namespace"; fail=1; }
+jq -e '.systemd.units[] | select(.name == "homelab-sync.timer" and .enabled == true)' <<<"$sites" >/dev/null \
+  || { echo "homelab-sync.timer must be enabled"; fail=1; }
+jq -e '.systemd.units[] | select(.name == "homelab-sync.service") | .contents | test("ExecStart=/usr/local/bin/homelab-sync") and test("NoNewPrivileges=true") and test("ProtectSystem=strict")' <<<"$sites" >/dev/null \
+  || { echo "homelab-sync.service must run the script sandboxed"; fail=1; }
+jq -e '.storage.links[]? | select(.path == "/etc/systemd/user/timers.target.wants/podman-auto-update.timer")' <<<"$sites" >/dev/null \
+  || { echo "podman-auto-update.timer must be enabled for rootless quadlets"; fail=1; }
+file_body "$sites" /etc/systemd/user/podman-auto-update.timer.d/interval.conf | grep -qE '^OnCalendar=\*:0/[0-9]+$' \
+  || { echo "podman-auto-update must run at least hourly"; fail=1; }
+grep -q '^AutoUpdate=registry$' <<<"$(file_body "$sites" /etc/containers/systemd/users/1001/vitalsvg.container)" \
+  || { echo "vitalsvg must track its stable tag with AutoUpdate=registry"; fail=1; }
+grep -qE '^Image=ghcr\.io/usr-wwelsh/vitalsvg:stable$' <<<"$(file_body "$sites" /etc/containers/systemd/users/1001/vitalsvg.container)" \
+  || { echo "vitalsvg must follow the stable tag"; fail=1; }
+scripts/test-sync.sh || fail=1
+
+wf=.github/workflows/app-release.yml
+[ -f "$wf" ] || { echo "reusable app release workflow missing"; fail=1; }
+if [ -f "$wf" ]; then
+  grep -q 'workflow_call:' "$wf" || { echo "app release must be a reusable workflow"; fail=1; }
+  scan=$(grep -n 'anchore/scan-action' "$wf" | head -1 | cut -d: -f1)
+  push=$(grep -n 'docker push' "$wf" | head -1 | cut -d: -f1)
+  [[ -n $scan && -n $push && $scan -lt $push ]] || { echo "app release must scan before pushing"; fail=1; }
+  grep -q 'fail-build: true' "$wf" || { echo "app release scan must fail the build"; fail=1; }
+  grep -q ':stable' "$wf" || { echo "app release must move the stable tag"; fail=1; }
+  grep '\${{ *inputs\.' "$wf" | grep -qv 'IMAGE_INPUT: ' \
+    && { echo "app release must pass inputs through env, not shell"; fail=1; }
+fi
+grep -q 'butane/files/sites/quadlets' .github/workflows/ci.yml \
+  || { echo "CI image scan matrix must include the synced quadlets"; fail=1; }
 
 jq -e '.systemd.units[]? | select(.name == "sshd.service" and .mask == true)' <<<"$sites" >/dev/null \
   && { echo "sites VM must keep sshd"; fail=1; }

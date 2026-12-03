@@ -1,0 +1,50 @@
+name: App release
+
+on:
+  workflow_call:
+    inputs:
+      image:
+        description: Image name under ghcr.io/<owner>
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE_INPUT: ${{ inputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - id: ref
+        run: |
+          [[ $GITHUB_REF_TYPE == tag ]] || { echo "release only runs on tag pushes"; exit 1; }
+          [[ $GITHUB_REF_NAME =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "tag must look like v1.2.3"; exit 1; }
+          [[ $IMAGE_INPUT =~ ^[a-z0-9][a-z0-9._-]*$ ]] || { echo "bad image name"; exit 1; }
+          repo=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/$IMAGE_INPUT
+          echo "repo=$repo" >> "$GITHUB_OUTPUT"
+          echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+      - run: docker build -t "${{ steps.ref.outputs.repo }}:candidate" .
+      - uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610
+        with:
+          image: ${{ steps.ref.outputs.repo }}:candidate
+      - uses: anchore/scan-action@e1165082ffb1fe366ebaf02d8526e7c4989ea9d2
+        with:
+          image: ${{ steps.ref.outputs.repo }}:candidate
+          fail-build: true
+          only-fixed: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ steps.ref.outputs.repo }}
+          VERSION: ${{ steps.ref.outputs.version }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag "$REPO:candidate" "$REPO:$VERSION"
+          docker tag "$REPO:candidate" "$REPO:stable"
+          docker push "$REPO:$VERSION"
+          docker push "$REPO:stable"

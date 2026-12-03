@@ -1,0 +1,3 @@
+[Pod]
+PodName=sites
+PublishPort=8080:8080

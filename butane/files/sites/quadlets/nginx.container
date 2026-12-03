@@ -1,0 +1,21 @@
+[Unit]
+Description=nginx front for public sites
+
+[Container]
+Image=ghcr.io/usr-wwelsh/sites-nginx@sha256:bf160a4e97e4c500868909562055d67f9092175b0e0ed7712a2ce798a4a709bc
+Pod=sites.pod
+Volume=/var/home/web/nginx/nginx.conf:/etc/nginx/nginx.conf:ro,Z
+ReadOnly=true
+DropCapability=ALL
+NoNewPrivileges=true
+Tmpfs=/tmp
+Tmpfs=/var/cache/nginx:mode=1777
+Tmpfs=/var/lib/nginx/tmp:mode=1777
+HealthCmd=wget -qO- http://127.0.0.1:8080/ -T 2 || exit 1
+HealthInterval=30s
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target

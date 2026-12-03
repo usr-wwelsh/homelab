@@ -1,0 +1,24 @@
+[Unit]
+Description=vitalSVG health badges
+
+[Container]
+Image=ghcr.io/usr-wwelsh/vitalsvg:stable
+AutoUpdate=registry
+Pod=sites.pod
+Volume=vitalsvg-data:/data
+Volume=/var/home/web/pve-root-ca.pem:/etc/pve-ca.pem:ro,Z
+Environment=VITALSVG_PORT=9100
+Environment=VITALSVG_DATA_DIR=/data
+Environment=VITALSVG_DOCKER_ENABLED=false
+Environment=SSL_CERT_FILE=/etc/pve-ca.pem
+EnvironmentFile=/etc/vitalsvg/pve.env
+ReadOnly=true
+DropCapability=ALL
+NoNewPrivileges=true
+Tmpfs=/tmp
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target

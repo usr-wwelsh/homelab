@@ -1,0 +1,18 @@
+[Unit]
+Description=Research Digest
+
+[Container]
+Image=ghcr.io/usr-wwelsh/research-digest:stable
+AutoUpdate=registry
+Pod=sites.pod
+Environment=ADDR=127.0.0.1:9101
+ReadOnly=true
+DropCapability=ALL
+NoNewPrivileges=true
+Tmpfs=/tmp
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target

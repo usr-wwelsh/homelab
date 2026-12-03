@@ -47,6 +47,9 @@ flowchart TD
 | `tofu/` | OpenTofu: VMs and disks, tested with `tofu test` |
 | `butane/` | Butane to Ignition: per-VM OS config |
 | `scripts/deploy.sh` | One-command build: `tofu apply`, then Ignition delivery and start |
+| `butane/files/sites/` | Config the sites VM syncs from signed commits: quadlets and nginx.conf |
+| `butane/files/homelab-sync.sh` | Sync timer script: verify, validate, apply, roll back |
+| `.github/workflows/app-release.yml` | Reusable tag-to-ghcr release workflow for app repos |
 | `images/nginx/` | Patched, digest-pinned nginx image, built and scanned in CI |
 | `secrets.enc.yaml` | sops + age encrypted secrets |
 | `scripts/check.sh` | Local and CI validation |
@@ -56,7 +59,7 @@ flowchart TD
 
 - [x] Hand-built FCOS VMs running vitalSVG via cloudflared and nginx
 - [x] Butane + OpenTofu, rebuild once from nothing
-- [ ] Config sync timer with signature verification, tag-to-ghcr app deploys
+- [x] Config sync timer with signature verification, tag-to-ghcr app deploys
 - [x] Research Digest
 - [ ] omniMux and Navidrome
 - [ ] Cut public hostnames over from the old LXCs
@@ -72,6 +75,7 @@ CI runs it on every push and PR, plus grype image scans and an SBOM for each pin
 - Butane strict compilation of every VM config
 - Hardening invariants: sshd masked on the tunnel VM, digest-pinned images, read-only nginx, no lowered unprivileged ports, verified Proxmox TLS
 - Secrets hygiene: sops-only ciphertext, gitignored plaintext, no tokens or private addresses in committed config
+- Config sync behavior against a real git repo and SSH signatures: unsigned, forged, replayed, invalid or unhealthy commits are refused or rolled back
 - Deploy script behavior against stubbed `ssh`/`sops`: tmpfs-only Ignition, never touches a running VM
 - Actions pinned to commit SHAs
 - `tofu fmt`, `validate` and `test`

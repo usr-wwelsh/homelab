@@ -36,7 +36,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - id: list
         run: |
-          images=$(grep -hoE '^\s*Image=\S+' butane/*.bu | sed -E 's/^\s*Image=//' | sort -u | jq -R . | jq -sc .)
+          images=$(grep -hoE '^\s*Image=\S+' butane/*.bu butane/files/sites/quadlets/* | sed -E 's/^\s*Image=//' | sort -u | jq -R . | jq -sc .)
           echo "matrix=$images" >> "$GITHUB_OUTPUT"
 
   scan:
