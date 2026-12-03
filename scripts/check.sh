@@ -140,12 +140,13 @@ deploy() { env PATH="$stub:$PATH" STUB_LOG="$stub/log" $sites_env TUNNEL_TOKEN=d
 ign_list() { find . -maxdepth 1 -name '*.ign' | sort; }
 ign_before=$(ign_list)
 : >"$stub/log"; deploy scripts/deploy.sh sites >/dev/null 2>&1 || true
-grep -q 'root@pve.example qm set 202 --args .-fw_cfg name=opt/com.coreos/config,file=/var/lib/vz/snippets/sites.ign. && qm start 202' "$stub/log" \
-  || { echo "deploy must attach sites.ign to VM 202 and start it"; fail=1; }
+grep -q "qm set 202 --args '-fw_cfg name=opt/com.coreos/config,file=/run/deploy-sites.ign' && qm start 202 && qm set 202 --delete args" "$stub/log" \
+  || { echo "deploy must start VM 202 from a tmpfs snippet, then drop args so the VM can restart"; fail=1; }
 [[ $(grep -c '^ARGS:.*ControlMaster=auto.*ControlPersist' "$stub/log") -eq $(grep -c '^ARGS:' "$stub/log") ]] \
   || { echo "deploy must share one ssh connection so the password is asked once"; fail=1; }
-grep -q 'rm -f /var/lib/vz/snippets/sites.ign' "$stub/log" \
-  || { echo "deploy must delete the snippet after starting"; fail=1; }
+grep -q "trap 'rm -f /run/deploy-sites.ign' EXIT" "$stub/log" \
+  || { echo "deploy must delete the snippet on any exit, including a dropped connection"; fail=1; }
+grep -q '/var/lib/vz' "$stub/log" && { echo "deploy must keep plaintext ignition off disk"; fail=1; }
 grep -q 'VITALSVG_PROXMOX_TOKEN_SECRET' "$stub/log" \
   || { echo "deploy must stream the rendered ignition to the host"; fail=1; }
 : >"$stub/log"; deploy scripts/deploy.sh cloudflared >/dev/null 2>&1 || true

@@ -23,12 +23,11 @@ tofu -chdir=tofu apply
 
 for name in "${names[@]}"; do
   id=${vmid[$name]}
-  snippet=/var/lib/vz/snippets/$name.ign
+  snippet=/run/deploy-$name.ign
   status=$(sshc -n "root@$host" "qm status $id")
   if [[ $status != "status: stopped" ]]; then
     echo "$name (VM $id) is not stopped, skipping" >&2
     continue
   fi
-  "scripts/render-$name.sh" | sshc "root@$host" "umask 077 && cat > $snippet"
-  sshc -n "root@$host" "qm set $id --args '-fw_cfg name=opt/com.coreos/config,file=$snippet' && qm start $id; rc=\$?; rm -f $snippet; exit \$rc"
+  "scripts/render-$name.sh" | sshc "root@$host" "umask 077; trap 'rm -f $snippet' EXIT; cat > $snippet && qm set $id --args '-fw_cfg name=opt/com.coreos/config,file=$snippet' && qm start $id && qm set $id --delete args"
 done
