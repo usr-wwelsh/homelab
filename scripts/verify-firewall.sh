@@ -15,11 +15,13 @@ val() {
   echo "$v"
 }
 
+tcp_open() { timeout 3 bash -c "exec 3<>/dev/tcp/$1/$2" 2>/dev/null; }
+
 fail=0
 bad() { echo "verify $stage: $1" >&2; fail=1; }
 
 for h in vitals research omnimux; do
-  code=$(curl -s -o /dev/null -m10 -w '%{http_code}' --doh-url https://1.1.1.1/dns-query "https://$h.wwel.sh/" || true)
+  code=$(env -u SSL_CERT_FILE curl -s -o /dev/null -m10 -w '%{http_code}' --doh-url https://1.1.1.1/dns-query "https://$h.wwel.sh/" || true)
   [[ $code == 200 ]] || bad "$h.wwel.sh answered $code, expected 200"
 done
 
@@ -27,12 +29,12 @@ case $stage in
   host)
     code=$(curl -sk -o /dev/null -m5 -w '%{http_code}' "https://$pve:8006/" || true)
     [[ $code == 200 ]] || bad "proxmox ui on 8006 answered $code, the management rule must stay open"
-    nc -z -w3 "$pve" 111 && bad "port 111 is still open, the host firewall is not enforcing"
+    tcp_open "$pve" 111 && bad "port 111 is still open, the host firewall is not enforcing"
     ;;
   sites)
     sites=$(val sites_ip)
-    nc -z -w3 "$sites" 22 || bad "ssh to the sites VM from the dev machine is blocked"
-    nc -z -w3 "$sites" 8080 && bad "8080 on the sites VM is open to the dev machine, only cloudflared may reach it"
+    tcp_open "$sites" 22 || bad "ssh to the sites VM from the dev machine is blocked"
+    tcp_open "$sites" 8080 && bad "8080 on the sites VM is open to the dev machine, only cloudflared may reach it"
     if ssh -o BatchMode=yes -o ConnectTimeout=5 sites-vm true >/dev/null 2>&1; then
       p=$(val pve_host_ip)
       ssh -o BatchMode=yes -o ConnectTimeout=5 sites-vm "curl -sI -m8 https://ghcr.io >/dev/null && timeout 3 bash -c '</dev/tcp/$p/8006' && ! timeout 3 bash -c '</dev/tcp/$p/22'" \

@@ -31,17 +31,18 @@ STUB
 cat >"$t/bin/curl" <<'STUB'
 #!/usr/bin/env bash
 echo "curl $*" >>"$STUB_LOG"
+if [[ "$*" == *wwel.sh* && -n ${SSL_CERT_FILE:-} ]]; then printf '000'; exit 0; fi
 printf '%s' "${STUB_CURL_CODE:-200}"
 STUB
-cat >"$t/bin/nc" <<'STUB'
+cat >"$t/bin/timeout" <<'STUB'
 #!/usr/bin/env bash
-echo "nc $*" >>"$STUB_LOG"
-port=${*: -1}
-[[ " ${STUB_NC_OPEN:-} " == *" $port "* ]]
+echo "tcp $*" >>"$STUB_LOG"
+[[ $* =~ /dev/tcp/[^/]+/([0-9]+) ]] || exit 0
+[[ " ${STUB_NC_OPEN:-} " == *" ${BASH_REMATCH[1]} "* ]]
 STUB
 chmod +x "$t/bin/"*
 
-run() { : >"$STUB_LOG"; env PATH=$t/bin:$PATH FIREWALL_SETTLE=0 PVE_HOST=pve.example:8006 FIREWALL_TFVARS=${VARS:-$t/vars} "$@" >/dev/null 2>&1; }
+run() { : >"$STUB_LOG"; env PATH=$t/bin:$PATH SSL_CERT_FILE=/stub/pinned-proxmox-ca.pem FIREWALL_SETTLE=0 PVE_HOST=pve.example:8006 FIREWALL_TFVARS=${VARS:-$t/vars} "$@" >/dev/null 2>&1; }
 saw() { grep -qE -- "$1" "$STUB_LOG"; }
 line() { grep -nE -- "$1" "$STUB_LOG" | head -1 | cut -d: -f1; }
 expect() { local d=$1; shift; "$@" || { echo "firewall: $d"; fail=1; }; }
@@ -60,8 +61,8 @@ expect "enable-host arms the dead-man switch" saw 'systemd-run --unit=fw-deadman
 expect "dead-man rolls the datacenter firewall back to off" saw "enable: 0"
 expect "enable-host installs cluster.fw" saw '^enable: 1$'
 expect "dead-man is armed before the rules are written" before 'systemd-run --unit=fw-deadman' '^enable: 1$'
-expect "enable-host verifies before it disarms" before 'curl .*pve.example:8006' 'systemctl stop fw-deadman.timer'
-expect "a verified enable disarms the dead-man switch" saw 'systemctl stop fw-deadman.timer'
+expect "enable-host verifies before it disarms" before 'curl .*pve.example:8006' 'systemctl stop fw-deadman.timer$'
+expect "a verified enable disarms the dead-man switch" saw 'systemctl stop fw-deadman.timer$'
 
 STUB_NC_OPEN="111" run scripts/firewall.sh enable-host && { echo "firewall: enable-host must fail when the host still answers on 111, the firewall is not enforcing"; fail=1; }
 expect "a failed verification rolls back immediately, beyond the armed dead-man copy" rolled_back
@@ -69,11 +70,11 @@ expect "a failed verification rolls back immediately, beyond the armed dead-man 
 STUB_CURL_CODE=502 run scripts/firewall.sh enable-host && { echo "firewall: enable-host must fail when the public sites are down"; fail=1; }
 expect "a broken public site rolls back immediately, beyond the armed dead-man copy" rolled_back
 
-run scripts/firewall.sh enable-vm sites
+STUB_NC_OPEN="22" run scripts/firewall.sh enable-vm sites
 expect "enable-vm arms the dead-man switch" saw 'systemd-run --unit=fw-deadman'
 expect "enable-vm applies tofu after arming" before 'systemd-run --unit=fw-deadman' 'tofu .*apply'
-expect "enable-vm verifies the sites VM" saw 'nc .* 22$'
-expect "enable-vm disarms after a good verification" before 'tofu .*apply' 'systemctl stop fw-deadman.timer'
+expect "enable-vm verifies the sites VM" saw 'tcp .*/dev/tcp/[^ ]*/22'
+expect "enable-vm disarms after a good verification" before 'tofu .*apply' 'systemctl stop fw-deadman.timer$'
 refute "enable-vm must not override firewall_enforced on the command line, tfvars is the record" saw 'tofu .*-var'
 
 VARS=$t/vars-empty run scripts/firewall.sh enable-vm sites && { echo "firewall: enable-vm must refuse a VM not named in firewall_enforced"; fail=1; }
