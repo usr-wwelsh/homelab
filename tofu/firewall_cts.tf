@@ -24,11 +24,6 @@ locals {
       pre  = []
       post = []
     }
-    npm = {
-      id   = 106
-      pre  = []
-      post = [{ proto = "tcp", dport = "80", source = var.lan_cidr }, { proto = "tcp", dport = "443", source = var.lan_cidr }, { proto = "tcp", dport = "81", source = var.dev_machine_ip }]
-    }
     suricata = {
       id   = 107
       pre  = []

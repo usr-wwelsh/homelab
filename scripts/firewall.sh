@@ -30,7 +30,7 @@ finish() {
     exit 1
   fi
 }
-declare -A ctid=([adguard]=100 [forgejo]=101 [runner]=104 [turbolab]=105 [npm]=106 [suricata]=107)
+declare -A ctid=([adguard]=100 [forgejo]=101 [runner]=104 [turbolab]=105 [suricata]=107)
 
 case ${1:-} in
   enable-host)
@@ -54,7 +54,7 @@ case ${1:-} in
     ;;
   enable-ct)
     name=${2:-}
-    [[ -n ${ctid[$name]:-} ]] || { echo "usage: firewall.sh enable-ct adguard|forgejo|runner|turbolab|npm|suricata" >&2; exit 2; }
+    [[ -n ${ctid[$name]:-} ]] || { echo "usage: firewall.sh enable-ct adguard|forgejo|runner|turbolab|suricata" >&2; exit 2; }
     id=${ctid[$name]}
     grep -E '^firewall_enforced[[:space:]]*=' "$tfvars" | grep -q "\"$name\"" \
       || { echo "$name is not in firewall_enforced in $tfvars, add it there first so the record matches" >&2; exit 1; }

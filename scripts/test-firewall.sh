@@ -17,7 +17,7 @@ firewall_enforced = ["sites"]
 VARS
 cat >"$t/vars-ct" <<'VARS'
 sites_ip = "198.51.100.202"
-firewall_enforced = ["sites", "npm", "adguard", "runner"]
+firewall_enforced = ["sites", "turbolab", "adguard", "runner"]
 VARS
 cat >"$t/vars-empty" <<'VARS'
 sites_ip = "198.51.100.202"
@@ -96,18 +96,17 @@ VARS=$t/vars-empty run scripts/firewall.sh enable-vm sites && { echo "firewall: 
 refute "enable-vm must not apply when the VM is not in firewall_enforced" saw 'tofu .*apply'
 
 run scripts/firewall.sh enable-vm ../etc && { echo "firewall: enable-vm must reject names outside sites|cloudflared"; fail=1; }
-VARS=$t/vars-ct STUB_NC_OPEN="22 80 443 81" run scripts/firewall.sh enable-ct npm
+VARS=$t/vars-ct STUB_NC_OPEN="22" run scripts/firewall.sh enable-ct turbolab
 expect "enable-ct arms the dead-man switch" saw 'systemd-run --unit=fw-deadman'
-expect "enable-ct turns on the container NIC firewall flag, only some CTs have it" saw 'pct set 106 --net0'
-expect "enable-ct arms before touching the NIC or tofu" before 'systemd-run --unit=fw-deadman' 'pct set 106'
-expect "enable-ct applies tofu after the NIC flag" before 'pct set 106' 'tofu .*apply'
-expect "enable-ct verifies npm admin port 81 from the dev machine" saw 'tcp .*/dev/tcp/[^ ]*/81'
+expect "enable-ct turns on the container NIC firewall flag, only some CTs have it" saw 'pct set 105 --net0'
+expect "enable-ct arms before touching the NIC or tofu" before 'systemd-run --unit=fw-deadman' 'pct set 105'
+expect "enable-ct applies tofu after the NIC flag" before 'pct set 105' 'tofu .*apply'
+expect "enable-ct verifies ssh from the dev machine" saw 'tcp .*/dev/tcp/[^ ]*/22'
 expect "enable-ct disarms after a good verification" before 'tofu .*apply' 'systemctl stop fw-deadman.timer$'
 
-VARS=$t/vars-ct STUB_NC_OPEN="22 80 443 81" STUB_HOST_OPEN="81" run scripts/firewall.sh enable-ct npm && { echo "firewall: enable-ct must fail when the proxmox host can still reach npm admin 81, only the dev machine may"; fail=1; }
+VARS=$t/vars-ct STUB_NC_OPEN="22" STUB_HOST_OPEN="22" run scripts/firewall.sh enable-ct turbolab && { echo "firewall: enable-ct must fail when the proxmox host can still ssh to the container, only the dev machine may, so the firewall is not enforcing"; fail=1; }
 expect "a failed container verification rolls back immediately" rolled_back
-VARS=$t/vars-ct STUB_NC_OPEN="22 80 443 81" STUB_HOST_OPEN="22" run scripts/firewall.sh enable-ct npm && { echo "firewall: enable-ct must fail when the proxmox host can still ssh to the container, only the dev machine may, so the firewall is not enforcing"; fail=1; }
-VARS=$t/vars-ct STUB_NC_OPEN="22 80 443" run scripts/firewall.sh enable-ct npm && { echo "firewall: enable-ct must fail when 81 is unreachable from the dev machine"; fail=1; }
+VARS=$t/vars-ct STUB_NC_OPEN="" run scripts/firewall.sh enable-ct turbolab && { echo "firewall: enable-ct must fail when ssh is unreachable from the dev machine"; fail=1; }
 VARS=$t/vars-ct STUB_NC_OPEN="22 53 80" run scripts/firewall.sh enable-ct adguard || { echo "firewall: enable-ct adguard must pass with 22, 53 and 80 open and dns answering"; fail=1; }
 expect "adguard is verified with a real udp dns query" saw 'python3 dns-probe'
 VARS=$t/vars-ct STUB_NC_OPEN="22 53 80" STUB_DNS_OK=0 run scripts/firewall.sh enable-ct adguard && { echo "firewall: enable-ct adguard must fail when dns stops answering, the whole lan depends on it"; fail=1; }
