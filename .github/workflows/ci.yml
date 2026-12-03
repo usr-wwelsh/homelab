@@ -11,6 +11,8 @@ on:
       - .github/workflows/**
   pull_request:
     paths: *paths
+  schedule:
+    - cron: '0 6 * * 1'
 
 permissions:
   contents: read
@@ -55,6 +57,7 @@ jobs:
           image: ${{ matrix.image }}
           fail-build: true
           only-fixed: true
+          severity-cutoff: ${{ github.event_name == 'schedule' && 'medium' || 'critical' }}
 
   nginx-image:
     runs-on: ubuntu-latest

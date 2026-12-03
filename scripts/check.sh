@@ -130,13 +130,19 @@ if [ -f "$wf" ]; then
   grep '\${{ *inputs\.' "$wf" | grep -qv 'IMAGE_INPUT: ' \
     && { echo "app release must pass inputs through env, not shell"; fail=1; }
 fi
+grep -qE "^\s+- cron: '[0-9*/, ]+'" .github/workflows/ci.yml \
+  || { echo "CI must rescan on a schedule so image rot shows up without a push"; fail=1; }
+grep -q "severity-cutoff: \${{ github.event_name == 'schedule' && 'medium' || 'critical' }}" .github/workflows/ci.yml \
+  || { echo "image scans must block pushes only on critical and report medium on the schedule"; fail=1; }
 grep -q 'butane/files/sites/quadlets' .github/workflows/ci.yml \
   || { echo "CI image scan matrix must include the synced quadlets"; fail=1; }
 
 nq=$(file_body "$sites" /etc/containers/systemd/users/1001/navidrome.container 2>/dev/null || true)
 aq=$(file_body "$sites" /etc/containers/systemd/users/1001/omnimux-api.container 2>/dev/null || true)
-grep -qE '^Image=docker\.io/deluan/navidrome@sha256:[0-9a-f]{64}$' <<<"$nq" \
-  || { echo "navidrome must be pinned by digest"; fail=1; }
+grep -qE '^Image=docker\.io/deluan/navidrome:latest$' <<<"$nq" \
+  || { echo "navidrome must follow upstream latest, it sits behind the api and upstream ships the fixes"; fail=1; }
+grep -q '^AutoUpdate=registry$' <<<"$nq" \
+  || { echo "navidrome must track latest with AutoUpdate=registry"; fail=1; }
 grep -q '^Volume=/var/mnt/music/music:/music:ro,z$' <<<"$nq" \
   || { echo "navidrome must mount the library read-only"; fail=1; }
 grep -q '^Volume=/var/mnt/music/navidrome:/data:Z$' <<<"$nq" \
