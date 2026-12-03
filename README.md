@@ -16,13 +16,22 @@ Cloudflare -> cloudflared VM (1 GB, no sshd) -> sites VM (6 GB): nginx -> contai
 ```
 
 ```mermaid
-flowchart LR
-  CF[Cloudflare] --> CFD
-  subgraph PVE[Proxmox host]
-    CFD[cloudflared VM] --> SITES[sites VM: nginx + containers]
-    SITES -. tc mirror .-> IDS[CT107 Suricata]
+flowchart TD
+  U([Internet]) -->|443| CF[Cloudflare edge]
+  CF ==>|7844 tunnel| CFD
+  subgraph PVE[Proxmox host, default-deny firewall]
+    CFD["cloudflared VM<br/>no sshd"] -->|8080| NG
+    subgraph SITES[sites VM]
+      NG[nginx] --> APP[rootless podman containers]
+    end
+    NG -. tc mirror .-> IDS
+    SITES -->|one-way journald push| IDS["CT107<br/>Suricata + audit log sink"]
   end
-  PVE -- one-way audit logs --> AUDIT[(separate audit box)]
+  DEV[dev machine] -->|Tailscale, key-only SSH| SITES
+  DEV -->|tofu + sops deploy| PVE
+  GH[(ghcr.io)] -->|digest-pinned pulls| SITES
+  classDef edge fill:#1a1a1a,color:#fff,stroke:#888
+  class CF,U edge
 ```
 
 ## Goals
