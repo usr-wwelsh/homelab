@@ -1,5 +1,13 @@
 mock_provider "proxmox" {}
 
+variables {
+  adguard_ip     = "198.51.100.10"
+  pve_host_ip    = "198.51.100.2"
+  dev_machine_ip = "198.51.100.22"
+  cloudflared_ip = "198.51.100.201"
+  sites_ip       = "198.51.100.202"
+}
+
 run "cloudflared_vm_matches_the_hand_built_one" {
   command = plan
 

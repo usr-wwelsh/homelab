@@ -70,7 +70,7 @@ resource "proxmox_virtual_environment_vm" "sites" {
 
   network_device {
     bridge      = "vmbr0"
-    firewall    = false
+    firewall    = true
     mac_address = "BC:24:11:D8:FD:C7"
   }
 

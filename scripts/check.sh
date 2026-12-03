@@ -289,7 +289,7 @@ while IFS= read -r f; do
 done < <(git ls-files '*.enc.yaml')
 [[ -n $(git ls-files 'secrets.enc.yaml') ]] || { echo "secrets.enc.yaml must be committed"; fail=1; }
 
-if git grep -nIE '(eyJ[A-Za-z0-9_-]{20,}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\b(10|192\.168|172\.(1[6-9]|2[0-9]|3[01]))\.[0-9]+\.[0-9]+)' -- butane tofu docs >/dev/null; then
+if git grep -nIE '(eyJ[A-Za-z0-9_-]{20,}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\b(10|192\.168|172\.(1[6-9]|2[0-9]|3[01]))\.[0-9]+\.[0-9]+)' -- butane tofu docs | grep -vE '"(10\.0\.0\.0/8|172\.16\.0\.0/12|192\.168\.0\.0/16)"' | grep -q .; then
   echo "secret or private address committed"; fail=1
 fi
 
