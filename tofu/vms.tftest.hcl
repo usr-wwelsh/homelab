@@ -56,3 +56,15 @@ run "both_vms_boot_a_fresh_copy_of_the_pinned_image" {
     error_message = "both VMs must sit on vmbr0, virtio-scsi-pci, node wwel"
   }
 }
+
+run "sites_mounts_the_hand_made_music_volume" {
+  command = plan
+
+  assert {
+    condition = length([
+      for d in proxmox_virtual_environment_vm.sites.disk :
+      d if d.interface == "scsi1" && d.path_in_datastore == "vm-9999-disk-0" && d.datastore_id == "local-lvm" && d.size == 32 && d.discard == "on" && d.import_from == null
+    ]) == 1
+    error_message = "sites must attach the hand-made vm-9999-disk-0 as scsi1 with discard on, never import or create it"
+  }
+}

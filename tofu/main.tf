@@ -82,6 +82,15 @@ resource "proxmox_virtual_environment_vm" "sites" {
     import_from  = local.fcos_image
   }
 
+  disk {
+    datastore_id      = "local-lvm"
+    interface         = "scsi1"
+    path_in_datastore = "vm-9999-disk-0"
+    size              = 32
+    file_format       = "raw"
+    discard           = "on"
+  }
+
   lifecycle {
     ignore_changes = [kvm_arguments, started]
   }
