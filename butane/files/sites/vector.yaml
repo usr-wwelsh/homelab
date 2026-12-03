@@ -36,10 +36,9 @@ sinks:
     method: post
     encoding:
       codec: json
-    auth:
-      strategy: basic
-      user: ${ZO_ROOT_USER_EMAIL}
-      password: ${ZO_ROOT_USER_PASSWORD}
+    request:
+      headers:
+        Authorization: "Basic ${O2_BASIC_AUTH}"
   o2_journal:
     type: http
     inputs: [journal_time]
@@ -47,7 +46,6 @@ sinks:
     method: post
     encoding:
       codec: json
-    auth:
-      strategy: basic
-      user: ${ZO_ROOT_USER_EMAIL}
-      password: ${ZO_ROOT_USER_PASSWORD}
+    request:
+      headers:
+        Authorization: "Basic ${O2_BASIC_AUTH}"

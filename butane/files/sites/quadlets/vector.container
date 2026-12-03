@@ -9,9 +9,8 @@ Exec=--config /etc/vector/vector.yaml
 Volume=/var/home/web/vector/vector.yaml:/etc/vector/vector.yaml:ro,Z
 Volume=/var/log/journal:/var/log/journal:ro
 Volume=vector-data:/var/lib/vector
-Environment=ZO_ROOT_USER_EMAIL=admin@sites.local
 Environment=VECTOR_LOG=warn
-EnvironmentFile=/etc/openobserve/root.env
+EnvironmentFile=/etc/vector/o2.env
 GroupAdd=keep-groups
 SecurityLabelDisable=true
 PodmanArgs=--memory=256m

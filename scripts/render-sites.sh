@@ -31,6 +31,11 @@ butane --strict --files-dir butane butane/sites.bu | jq '.storage.files += [{
   user: {name: "web"},
   contents: {source: ("data:," + ("ZO_ROOT_USER_PASSWORD=" + env.OPENOBSERVE_ROOT_PASSWORD + "\n" | @uri))}
 }, {
+  path: "/etc/vector/o2.env",
+  mode: 256,
+  user: {name: "web"},
+  contents: {source: ("data:," + ("O2_BASIC_AUTH=" + (("admin@sites.local:" + env.OPENOBSERVE_ROOT_PASSWORD) | @base64) + "\n" | @uri))}
+}, {
   path: "/etc/ssh/ssh_host_ed25519_key",
   mode: 384,
   user: {name: "root"},
