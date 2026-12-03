@@ -100,8 +100,7 @@ storage:
           Description=Research Digest
 
           [Container]
-          Image=ghcr.io/usr-wwelsh/research-digest:latest
-          AutoUpdate=registry
+          Image=ghcr.io/usr-wwelsh/research-digest:0.1.4@sha256:6189ee29f1b550e218cd12180720a7196fa88fb084d1798195a7ca7597ef12ae
           Pod=sites.pod
           Environment=ADDR=127.0.0.1:9101
           ReadOnly=true

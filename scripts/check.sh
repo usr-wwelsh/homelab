@@ -86,8 +86,8 @@ grep -qE '^Secret=|^Environment=.*TOKEN' <<<"$vq" \
 rq=$(file_body "$sites" /etc/containers/systemd/users/1001/research-digest.container)
 grep -qE '^Image=ghcr\.io/usr-wwelsh/research-digest:' <<<"$rq" \
   || { echo "research-digest must run the ghcr image"; fail=1; }
-grep -q '^AutoUpdate=registry$' <<<"$rq" \
-  || { echo "research-digest must auto-update from the registry"; fail=1; }
+grep -qE '^Image=ghcr\.io/usr-wwelsh/research-digest:[0-9.]+@sha256:[0-9a-f]{64}$' <<<"$rq" \
+  || { echo "research-digest image must be pinned by version and digest"; fail=1; }
 grep -q '^Environment=ADDR=127.0.0.1:9101$' <<<"$rq" \
   || { echo "research-digest must listen on 127.0.0.1:9101, nginx owns 8080 in the pod"; fail=1; }
 for k in ReadOnly=true DropCapability=ALL NoNewPrivileges=true; do
