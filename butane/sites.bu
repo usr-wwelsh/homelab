@@ -23,6 +23,24 @@ storage:
       group:
         name: web
       mode: 0755
+    - path: /var/mnt/music/music
+      user:
+        name: web
+      group:
+        name: web
+      mode: 0755
+    - path: /var/mnt/music/navidrome
+      user:
+        name: web
+      group:
+        name: web
+      mode: 0755
+    - path: /var/mnt/music/omnimux
+      user:
+        name: web
+      group:
+        name: web
+      mode: 0755
     - path: /var/home/web/nginx
       user:
         name: web
@@ -61,6 +79,15 @@ storage:
     - path: /etc/containers/systemd/users/1001/research-digest.container
       contents:
         local: files/sites/quadlets/research-digest.container
+    - path: /etc/containers/systemd/users/1001/navidrome.container
+      contents:
+        local: files/sites/quadlets/navidrome.container
+    - path: /etc/containers/systemd/users/1001/omnimux-api.container
+      contents:
+        local: files/sites/quadlets/omnimux-api.container
+    - path: /etc/containers/systemd/users/1001/omnimux-web.container
+      contents:
+        local: files/sites/quadlets/omnimux-web.container
     - path: /usr/local/bin/homelab-sync
       mode: 0755
       contents:

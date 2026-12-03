@@ -133,6 +133,63 @@ fi
 grep -q 'butane/files/sites/quadlets' .github/workflows/ci.yml \
   || { echo "CI image scan matrix must include the synced quadlets"; fail=1; }
 
+nq=$(file_body "$sites" /etc/containers/systemd/users/1001/navidrome.container 2>/dev/null || true)
+aq=$(file_body "$sites" /etc/containers/systemd/users/1001/omnimux-api.container 2>/dev/null || true)
+grep -qE '^Image=docker\.io/deluan/navidrome@sha256:[0-9a-f]{64}$' <<<"$nq" \
+  || { echo "navidrome must be pinned by digest"; fail=1; }
+grep -q '^Volume=/var/mnt/music/music:/music:ro,z$' <<<"$nq" \
+  || { echo "navidrome must mount the library read-only"; fail=1; }
+grep -q '^Volume=/var/mnt/music/navidrome:/data:Z$' <<<"$nq" \
+  || { echo "navidrome data must live on the music disk"; fail=1; }
+grep -q '^Environment=ND_BASEURL=$' <<<"$nq" \
+  || { echo "navidrome must keep the empty base url"; fail=1; }
+grep -qE '^Image=ghcr\.io/usr-wwelsh/omnimux-api:stable$' <<<"$aq" \
+  || { echo "omnimux-api must follow the stable tag"; fail=1; }
+grep -q '^AutoUpdate=registry$' <<<"$aq" \
+  || { echo "omnimux-api must track stable with AutoUpdate=registry"; fail=1; }
+grep -q '^Volume=/var/mnt/music/music:/music:z$' <<<"$aq" \
+  || { echo "omnimux-api must write to the library on the music disk"; fail=1; }
+grep -q '^Volume=/var/mnt/music/omnimux:/data:Z$' <<<"$aq" \
+  || { echo "omnimux-api data must live on the music disk"; fail=1; }
+grep -q '^Environment=NAVIDROME_URL=http://127.0.0.1:4533$' <<<"$aq" \
+  || { echo "omnimux-api must reach navidrome over the pod's localhost"; fail=1; }
+grep -q '^EnvironmentFile=/etc/omnimux/api.env$' <<<"$aq" \
+  || { echo "omnimux-api must read its JWT secret from the rendered env file"; fail=1; }
+grep -qE 'UPDATER_TOKEN|omnimux-updater' <<<"$aq$nq" \
+  && { echo "the opt-in updater is gone, quadlets must not reference it"; fail=1; }
+for q in "$nq" "$aq"; do
+  for k in Pod=sites.pod UserNS=keep-id DropCapability=ALL NoNewPrivileges=true ReadOnly=true; do
+    grep -q "^$k$" <<<"$q" || { echo "omniMux quadlets must set $k"; fail=1; }
+  done
+done
+
+grep -q '^Environment="ND_SCANSCHEDULE=@every 1h"$' <<<"$nq" \
+  || { echo "navidrome scan schedule has a space, quadlet needs the whole assignment quoted"; fail=1; }
+wq=$(file_body "$sites" /etc/containers/systemd/users/1001/omnimux-web.container 2>/dev/null || true)
+grep -qE '^Image=ghcr\.io/usr-wwelsh/omnimux-web:stable$' <<<"$wq" \
+  || { echo "omnimux-web must follow the stable tag"; fail=1; }
+grep -q '^AutoUpdate=registry$' <<<"$wq" \
+  || { echo "omnimux-web must track stable with AutoUpdate=registry"; fail=1; }
+for k in Pod=sites.pod ReadOnly=true NoNewPrivileges=true DropCapability=ALL; do
+  grep -q "^$k$" <<<"$wq" || { echo "omnimux-web must set $k"; fail=1; }
+done
+file_body "$sites" /etc/containers/systemd/users/1001/sites.pod | grep -q '^AddHost=omnimux-api:127.0.0.1$' \
+  || { echo "sites pod must resolve omnimux-api to localhost for the web image's proxy_pass"; fail=1; }
+ngx=$(file_body "$sites" /var/home/web/nginx/nginx.conf)
+grep -q 'server_name omnimux.wwel.sh;' <<<"$ngx" \
+  || { echo "nginx must serve omnimux.wwel.sh"; fail=1; }
+omx=$(awk '/server_name omnimux.wwel.sh;/{f=1} f{print} f&&/^  }$/{exit}' <<<"$ngx")
+grep -q 'proxy_pass http://127.0.0.1:80;' <<<"$omx" \
+  || { echo "nginx must proxy omnimux.wwel.sh to the web container on 127.0.0.1:80"; fail=1; }
+grep -q 'client_max_body_size 6m;' <<<"$omx" \
+  || { echo "omnimux vhost must allow the 6m uploads the api accepts"; fail=1; }
+grep -q 'proxy_buffering off;' <<<"$omx" \
+  || { echo "omnimux vhost must not buffer audio streams"; fail=1; }
+grep -q 'proxy_set_header X-Forwarded-Proto https;' <<<"$omx" \
+  || { echo "omnimux vhost must tell the app it is served over https"; fail=1; }
+grep -q '^\s*if (\$scanner)' <<<"$omx" \
+  || { echo "omnimux vhost must keep the scanner 444 rule"; fail=1; }
+
 music_fs='.storage.filesystems[]? | select(.path == "/var/mnt/music")'
 jq -e "$music_fs | select(.device == \"/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-scsi1\" and .format == \"ext4\" and .label == \"music\")" <<<"$sites" >/dev/null \
   || { echo "sites VM must format the scsi1 data disk ext4 with label music at /var/mnt/music"; fail=1; }
@@ -146,7 +203,7 @@ jq -e '.storage.directories[]? | select(.path == "/var/mnt/music" and .user.name
 jq -e '.systemd.units[]? | select(.name == "sshd.service" and .mask == true)' <<<"$sites" >/dev/null \
   && { echo "sites VM must keep sshd"; fail=1; }
 
-sites_env="PVE_HOST=pve.example:8006 PVE_TOKEN_ID=audit@pve!vitals PVE_TOKEN_SECRET=00000000-aaaa-bbbb-cccc-dddddddddddd"
+sites_env="PVE_HOST=pve.example:8006 PVE_TOKEN_ID=audit@pve!vitals PVE_TOKEN_SECRET=00000000-aaaa-bbbb-cccc-dddddddddddd OMNIMUX_JWT_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 rendered_sites=$(env $sites_env scripts/render-sites.sh 2>/dev/null || true)
 jq -e '.storage.files[] | select(.path == "/etc/vitalsvg/pve.env" and .mode == 256 and .user.name == "web")' <<<"$rendered_sites" >/dev/null 2>&1 \
   || { echo "rendered sites config must carry a 0400 web-owned Proxmox env file"; fail=1; }
@@ -154,6 +211,14 @@ env_body=$(jq -r '.storage.files[]? | select(.path == "/etc/vitalsvg/pve.env") |
 for k in VITALSVG_PROXMOX_HOST VITALSVG_PROXMOX_TOKEN_ID VITALSVG_PROXMOX_TOKEN_SECRET; do
   grep -q "^$k=." <<<"$env_body" || { echo "rendered env file missing $k"; fail=1; }
 done
+jq -e '.storage.files[] | select(.path == "/etc/omnimux/api.env" and .mode == 256 and .user.name == "web")' <<<"$rendered_sites" >/dev/null 2>&1 \
+  || { echo "rendered sites config must carry a 0400 web-owned omniMux env file"; fail=1; }
+jq -r '.storage.files[]? | select(.path == "/etc/omnimux/api.env") | .contents.source' <<<"$rendered_sites" 2>/dev/null | grep -q '^data:,JWT_SECRET%3D0123456789abcdef' \
+  || { echo "omniMux env file must carry JWT_SECRET"; fail=1; }
+env $sites_env OMNIMUX_JWT_SECRET=short scripts/render-sites.sh >/dev/null 2>&1 \
+  && { echo "render-sites must reject a JWT secret that is not 64 hex chars"; fail=1; }
+env -u OMNIMUX_JWT_SECRET PVE_HOST=pve.example:8006 PVE_TOKEN_ID=audit@pve!vitals PVE_TOKEN_SECRET=00000000-aaaa-bbbb-cccc-dddddddddddd scripts/render-sites.sh >/dev/null 2>&1 \
+  && { echo "render-sites must require OMNIMUX_JWT_SECRET"; fail=1; }
 PVE_HOST=pve.example:8006 PVE_TOKEN_ID=audit@pve!vitals PVE_TOKEN_SECRET=$'x\nEVIL=1' scripts/render-sites.sh >/dev/null 2>&1 \
   && { echo "render-sites must reject values with newlines"; fail=1; }
 env -u PVE_TOKEN_SECRET PVE_HOST=pve.example:8006 PVE_TOKEN_ID=audit@pve!vitals scripts/render-sites.sh >/dev/null 2>&1 \
@@ -220,7 +285,7 @@ deploy scripts/deploy.sh bogus >/dev/null 2>&1 && { echo "deploy must reject unk
 cat >"$stub/sops" <<'EOF'
 #!/usr/bin/env bash
 echo "SOPS: $1 $2" >>"$STUB_LOG"
-export PVE_HOST=pve.example:8006 PVE_TOKEN_ID=audit@pve!vitals PVE_TOKEN_SECRET=00000000-aaaa-bbbb-cccc-dddddddddddd TUNNEL_TOKEN=dummy-token
+export PVE_HOST=pve.example:8006 PVE_TOKEN_ID=audit@pve!vitals PVE_TOKEN_SECRET=00000000-aaaa-bbbb-cccc-dddddddddddd OMNIMUX_JWT_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef TUNNEL_TOKEN=dummy-token
 exec bash -c "$3"
 EOF
 chmod +x "$stub/sops"

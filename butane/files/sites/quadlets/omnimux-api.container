@@ -1,0 +1,27 @@
+[Unit]
+Description=omniMux API
+After=navidrome.service
+
+[Container]
+Image=ghcr.io/usr-wwelsh/omnimux-api:stable
+AutoUpdate=registry
+Pod=sites.pod
+UserNS=keep-id
+Volume=/var/mnt/music/music:/music:z
+Volume=/var/mnt/music/omnimux:/data:Z
+Environment=NAVIDROME_URL=http://127.0.0.1:4533
+Environment=MUSIC_DIR=/music
+Environment=DATA_DIR=/data
+Environment=MALLOC_ARENA_MAX=2
+Environment=MALLOC_TRIM_THRESHOLD_=131072
+EnvironmentFile=/etc/omnimux/api.env
+ReadOnly=true
+DropCapability=ALL
+NoNewPrivileges=true
+Tmpfs=/tmp
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target
