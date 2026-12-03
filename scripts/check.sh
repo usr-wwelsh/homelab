@@ -60,8 +60,19 @@ if [ -f "$df" ]; then
   [ "$(grep -E '^USER ' "$df" | tail -1)" = "USER 101" ] \
     || { echo "nginx image must end as unprivileged user 101"; fail=1; }
 fi
-grep -q 'images/nginx' .github/workflows/*.yml \
-  || { echo "CI must build and scan the patched nginx image"; fail=1; }
+grep -qF 'images/${{ matrix.image }}' .github/workflows/ci.yml \
+  || { echo "CI must build the patched images from images/<name>"; fail=1; }
+grep -qE 'image: \[nginx, navidrome\]' .github/workflows/ci.yml \
+  || { echo "CI must build and scan both the nginx and navidrome images"; fail=1; }
+
+nd=images/navidrome/Dockerfile
+[ -f "$nd" ] || { echo "patched navidrome image needs $nd"; fail=1; }
+if [ -f "$nd" ]; then
+  grep -qE '^FROM docker\.io/deluan/navidrome@sha256:[0-9a-f]{64}$' "$nd" \
+    || { echo "navidrome image base must be digest-pinned"; fail=1; }
+  grep -q 'apk upgrade --no-cache' "$nd" \
+    || { echo "navidrome image must apply Alpine security updates"; fail=1; }
+fi
 
 has_file "$sites" /etc/sysctl.d/90-unprivileged-ports.conf \
   && { echo "sites VM must not lower ip_unprivileged_port_start; publish on 8080"; fail=1; }
@@ -145,10 +156,10 @@ grep -q 'butane/files/sites/quadlets' .github/workflows/ci.yml \
 
 nq=$(file_body "$sites" /etc/containers/systemd/users/1001/navidrome.container 2>/dev/null || true)
 aq=$(file_body "$sites" /etc/containers/systemd/users/1001/omnimux-api.container 2>/dev/null || true)
-grep -qE '^Image=docker\.io/deluan/navidrome:latest$' <<<"$nq" \
-  || { echo "navidrome must follow upstream latest, it sits behind the api and upstream ships the fixes"; fail=1; }
-grep -q '^AutoUpdate=registry$' <<<"$nq" \
-  || { echo "navidrome must track latest with AutoUpdate=registry"; fail=1; }
+grep -qE '^Image=ghcr\.io/usr-wwelsh/sites-navidrome@sha256:[0-9a-f]{64}$' <<<"$nq" \
+  || { echo "navidrome must run the patched ghcr image pinned by digest, upgrades migrate its DB and cannot be rolled back"; fail=1; }
+grep -q '^AutoUpdate=' <<<"$nq" \
+  && { echo "navidrome is pinned by digest, AutoUpdate would be a no-op"; fail=1; }
 grep -q '^Volume=/var/mnt/music/music:/music:ro,z$' <<<"$nq" \
   || { echo "navidrome must mount the library read-only"; fail=1; }
 grep -q '^Volume=/var/mnt/music/navidrome:/data:Z$' <<<"$nq" \
