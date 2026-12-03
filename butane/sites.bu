@@ -57,6 +57,7 @@ storage:
           NoNewPrivileges=true
           Tmpfs=/tmp
           Tmpfs=/var/cache/nginx:mode=1777
+          Tmpfs=/var/lib/nginx/tmp:mode=1777
           HealthCmd=wget -qO- http://127.0.0.1:8080/ -T 2 || exit 1
           HealthInterval=30s
 
