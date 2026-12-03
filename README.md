@@ -5,7 +5,7 @@
 
 Hardened, declarative hosting for public sites on a Proxmox homelab. Public workloads run in their own Fedora CoreOS VMs instead of sharing the host kernel through LXCs. Everything is code: OpenTofu provisions, Butane/Ignition configures, rootless podman quadlets run the services.
 
-Status: both VMs are built from this repo and rebuild from nothing with one command; config and app updates then roll out without a rebuild. Public sites are still on the old LXCs until the remaining services are ready.
+Status: both VMs are built from this repo and rebuild from nothing with one command; config and app updates then roll out without a rebuild. All three public sites (vitalSVG, Research Digest, omniMux) now run on these VMs, and a rebuild keeps the music volume.
 
 ## Traffic path
 
@@ -62,8 +62,8 @@ flowchart TD
 - [x] Butane + OpenTofu, rebuild once from nothing
 - [x] Config sync timer with signature verification, tag-to-ghcr app deploys
 - [x] Research Digest
-- [ ] omniMux and Navidrome
-- [ ] Cut public hostnames over from the old LXCs
+- [x] omniMux and Navidrome
+- [x] Cut public hostnames over from the old LXCs
 
 ## Checks
 
