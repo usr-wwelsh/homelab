@@ -133,6 +133,16 @@ fi
 grep -q 'butane/files/sites/quadlets' .github/workflows/ci.yml \
   || { echo "CI image scan matrix must include the synced quadlets"; fail=1; }
 
+music_fs='.storage.filesystems[]? | select(.path == "/var/mnt/music")'
+jq -e "$music_fs | select(.device == \"/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-scsi1\" and .format == \"ext4\" and .label == \"music\")" <<<"$sites" >/dev/null \
+  || { echo "sites VM must format the scsi1 data disk ext4 with label music at /var/mnt/music"; fail=1; }
+jq -e "$music_fs | select(.wipe_filesystem != true)" <<<"$sites" >/dev/null \
+  || { echo "music filesystem must never be wiped, a rebuild has to keep the library"; fail=1; }
+jq -e '.systemd.units[]? | select(.name == "var-mnt-music.mount" and .enabled == true)' <<<"$sites" >/dev/null \
+  || { echo "sites VM must mount the music disk at boot"; fail=1; }
+jq -e '.storage.directories[]? | select(.path == "/var/mnt/music" and .user.name == "web")' <<<"$sites" >/dev/null \
+  || { echo "music mount must be owned by the rootless web user"; fail=1; }
+
 jq -e '.systemd.units[]? | select(.name == "sshd.service" and .mask == true)' <<<"$sites" >/dev/null \
   && { echo "sites VM must keep sshd"; fail=1; }
 

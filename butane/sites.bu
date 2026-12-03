@@ -9,7 +9,20 @@ passwd:
       uid: 1001
       no_create_home: false
 storage:
+  filesystems:
+    - device: /dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-scsi1
+      format: ext4
+      label: music
+      wipe_filesystem: false
+      path: /var/mnt/music
+      with_mount_unit: true
   directories:
+    - path: /var/mnt/music
+      user:
+        name: web
+      group:
+        name: web
+      mode: 0755
     - path: /var/home/web/nginx
       user:
         name: web
