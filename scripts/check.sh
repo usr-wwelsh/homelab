@@ -51,6 +51,15 @@ grep -q "^Volume=/var/home/web/nginx/nginx.conf:/etc/nginx/nginx.conf:ro,Z$" <<<
   || { echo "nginx quadlet must mount the web-owned config with ,Z"; fail=1; }
 
 ngx_conf=$(file_body "$sites" /var/home/web/nginx/nginx.conf)
+for host in vitals omnimux; do
+  blk=$(awk -v h="server_name $host.wwel.sh;" 'index($0,h){f=1} f{print} f&&/^  }$/{exit}' <<<"$ngx_conf")
+  for hdr in Content-Security-Policy X-Content-Type-Options X-Frame-Options Referrer-Policy Permissions-Policy Cross-Origin-Opener-Policy; do
+    grep -qE "^    add_header $hdr .* always;$" <<<"$blk" \
+      || { echo "$host.wwel.sh must send $hdr from nginx"; fail=1; }
+  done
+  grep -q "frame-ancestors 'none'" <<<"$blk" \
+    || { echo "$host.wwel.sh CSP must forbid framing"; fail=1; }
+done
 hc_server=$(awk '/listen 127\.0\.0\.1:9199;/{f=1} f{print} f&&/^  }$/{exit}' <<<"$ngx_conf")
 grep -q 'location = /healthz' <<<"$hc_server" && grep -q 'return 200' <<<"$hc_server" \
   || { echo "nginx must answer /healthz itself on a loopback-only listener, so its health never depends on a backend"; fail=1; }
