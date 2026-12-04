@@ -279,6 +279,10 @@ grep -q '^AutoUpdate=registry$' <<<"$wq" \
 for k in Pod=sites.pod ReadOnly=true NoNewPrivileges=true DropCapability=ALL; do
   grep -q "^$k$" <<<"$wq" || { echo "omnimux-web must set $k"; fail=1; }
 done
+grep -q '^AddCapability=' <<<"$wq" \
+  && { echo "omnimux-web is unprivileged, it must not add capabilities"; fail=1; }
+grep -q '^Tmpfs=/var/lib/nginx/tmp:mode=1777$' <<<"$wq" \
+  || { echo "omnimux-web needs /var/lib/nginx/tmp as tmpfs on a read-only rootfs"; fail=1; }
 oq=$(file_body "$sites" /etc/containers/systemd/users/1001/openobserve.container 2>/dev/null || true)
 for k in Pod=sites.pod DropCapability=ALL NoNewPrivileges=true ReadOnly=true Environment=ZO_DATA_DIR=/data Environment=ZO_TELEMETRY=false Environment=ZO_COMPACT_DATA_RETENTION_DAYS=14 EnvironmentFile=/etc/openobserve/root.env Volume=/var/mnt/o2/openobserve:/data:Z; do
   grep -qxF "$k" <<<"$oq" || { echo "openobserve.container must set $k"; fail=1; }
@@ -325,8 +329,8 @@ ngx=$(file_body "$sites" /var/home/web/nginx/nginx.conf)
 grep -q 'server_name omnimux.wwel.sh;' <<<"$ngx" \
   || { echo "nginx must serve omnimux.wwel.sh"; fail=1; }
 omx=$(awk '/server_name omnimux.wwel.sh;/{f=1} f{print} f&&/^  }$/{exit}' <<<"$ngx")
-grep -q 'proxy_pass http://127.0.0.1:80;' <<<"$omx" \
-  || { echo "nginx must proxy omnimux.wwel.sh to the web container on 127.0.0.1:80"; fail=1; }
+grep -q 'proxy_pass http://127.0.0.1:8081;' <<<"$omx" \
+  || { echo "nginx must proxy omnimux.wwel.sh to the web container on 127.0.0.1:8081"; fail=1; }
 grep -q 'client_max_body_size 6m;' <<<"$omx" \
   || { echo "omnimux vhost must allow the 6m uploads the api accepts"; fail=1; }
 grep -q 'proxy_buffering off;' <<<"$omx" \
