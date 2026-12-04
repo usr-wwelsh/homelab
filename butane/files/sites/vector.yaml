@@ -66,12 +66,12 @@ transforms:
   drop_self:
     type: filter
     inputs: [journal]
-    condition: '!includes(["systemd-openobserve", "systemd-vector"], .SYSLOG_IDENTIFIER)'
+    condition: '!includes(["systemd-openobserve", "systemd-vector", "openobserve", "vector"], .SYSLOG_IDENTIFIER)'
   split:
     type: route
     inputs: [drop_self]
     route:
-      nginx_access: '.SYSLOG_IDENTIFIER == "systemd-nginx" && starts_with(string!(.message), "{")'
+      nginx_access: 'includes(["systemd-nginx", "nginx"], .SYSLOG_IDENTIFIER) && starts_with(string!(.message), "{")'
       audit: '.SYSLOG_IDENTIFIER == "audit" || ._TRANSPORT == "audit"'
   nginx_access:
     type: remap

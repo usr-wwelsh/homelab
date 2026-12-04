@@ -11,6 +11,18 @@ tests:
         conditions:
           - type: vrl
             source: '.status == 404 && .ip == "203.0.113.9" && .host == "vitals.wwel.sh" && ._timestamp == 1796326595000000'
+  - name: nginx access lines are recognised under the container name identifier too
+    inputs:
+      - insert_at: drop_self
+        type: log
+        log_fields:
+          SYSLOG_IDENTIFIER: nginx
+          message: '{"t":"2026-12-03T19:36:35+00:00","ip":"203.0.113.9","host":"vitals.wwel.sh","method":"GET","uri":"/x","status":200,"cc":"DE","scan":0,"bytes":12,"ua":"curl","rt":0.001}'
+    outputs:
+      - extract_from: nginx_access
+        conditions:
+          - type: vrl
+            source: '.cc == "DE" && .scan == 0 && ._timestamp == 1796326595000000'
   - name: nginx error lines stay in the journal stream
     inputs:
       - insert_at: drop_self
@@ -46,6 +58,16 @@ tests:
         type: log
         log_fields:
           SYSLOG_IDENTIFIER: systemd-vector
+          message: "sink error"
+      - insert_at: drop_self
+        type: log
+        log_fields:
+          SYSLOG_IDENTIFIER: openobserve
+          message: "GET /web HTTP/1.1"
+      - insert_at: drop_self
+        type: log
+        log_fields:
+          SYSLOG_IDENTIFIER: vector
           message: "sink error"
     no_outputs_from:
       - split.nginx_access
