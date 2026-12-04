@@ -51,6 +51,18 @@ grep -q "^Volume=/var/home/web/nginx/nginx.conf:/etc/nginx/nginx.conf:ro,Z$" <<<
   || { echo "nginx quadlet must mount the web-owned config with ,Z"; fail=1; }
 
 ngx_conf=$(file_body "$sites" /var/home/web/nginx/nginx.conf)
+scanner_re=$(sed -n 's/^    ~\*(\(.*\)) 1;$/\1/p' <<<"$ngx_conf")
+[[ -n $scanner_re ]] || { echo "nginx scanner map regex not found"; fail=1; }
+python3 - "$scanner_re" <<'PY' || fail=1
+import re, sys
+rx = re.compile(sys.argv[1], re.I)
+drop = ["/index.php", "/wp-content/x.php", "/a/b.PHP", "/shell.asp", "/x.aspx", "/x.jsp", "/x.cgi", "/wp-includes/js/x.js", "/phpinfo", "/_profiler/phpinfo", "/.env", "/.git/config"]
+keep = ["/", "/robots.txt", "/_app/immutable/entry/start.js", "/api/library/stream/abc", "/api/resources", "/badge/master.svg", "/app/digest.html", "/.well-known/security.txt", "/icons/icon.svg"]
+bad = [u for u in drop if not rx.search(u)] + [u for u in keep if rx.search(u)]
+if bad:
+    print("scanner map mismatch:", ", ".join(bad))
+    sys.exit(1)
+PY
 for host in vitals omnimux research; do
   blk=$(awk -v h="server_name $host.wwel.sh;" 'index($0,h){f=1} f{print} f&&/^  }$/{exit}' <<<"$ngx_conf")
   grep -q 'location = /robots.txt' <<<"$blk" && grep -q 'Content-Signal: search=' <<<"$blk" \
