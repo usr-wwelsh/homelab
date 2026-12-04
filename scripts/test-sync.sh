@@ -56,7 +56,7 @@ run() {
     SYNC_QUADLET_DIR="$t/q" SYNC_NGINX_DIR="$t/n" SYNC_VECTOR_DIR="$t/v" SYNC_PODPROXY_DIR="$t/p" SYNC_QUADLET_BIN="$t/bin/quadlet" \
     SYNC_NGINX_OWNER="$(id -un):$(id -gn)" SYNC_HEALTH_TIMEOUT=2 "$script"
 }
-mkdir -p "$t/q" "$t/n" "$t/v" "$t/p"
+mkdir -p "$t/q" "$t/n" "$t/v"
 : >"$t/log"
 
 printf 'Image=x@sha256:aa\n' >"$d/quadlets/nginx.container"

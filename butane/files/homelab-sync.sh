@@ -70,6 +70,10 @@ rollout() {
     mv -f "$vdir/vector.yaml.new" "$vdir/vector.yaml"
     restart+=(vector.service)
   fi
+  if [[ ! -d $pdir ]]; then
+    install -d -m 755 "$pdir"
+    chown "$owner" "$pdir"
+  fi
   if [[ ! -f $pdir/nginx.conf ]] || ! cmp -s "$dir/podproxy.conf" "$pdir/nginx.conf"; then
     install -m 444 "$dir/podproxy.conf" "$pdir/nginx.conf.new"
     chown "$owner" "$pdir/nginx.conf.new"
