@@ -30,6 +30,18 @@ sources:
     decoding:
       codec: json
 
+  cf:
+    type: http_client
+    endpoint: https://api.cloudflare.com/client/v4/graphql
+    method: POST
+    scrape_interval_secs: 300
+    headers:
+      Authorization: ["SECRET[o2.cf_auth]"]
+      Content-Type: ["application/json"]
+    body: SECRET[o2.cf_body]
+    decoding:
+      codec: json
+
 transforms:
   drop_self:
     type: filter
@@ -53,6 +65,10 @@ transforms:
     inputs: [split.audit]
     source: |
       ._timestamp = to_unix_timestamp(timestamp!(.timestamp), unit: "microseconds")
+  audit_quiet:
+    type: filter
+    inputs: [audit_time]
+    condition: '!(contains(string!(.message), "scontext=system_u:system_r:auditd_t:s0") && contains(string!(.message), "tclass=sock_file"))'
   pve_rows:
     type: remap
     inputs: [pve]
@@ -62,6 +78,36 @@ transforms:
         r = object!(r)
         r._timestamp = ts
         r
+      }
+  cf_group:
+    type: remap
+    inputs: [cf]
+    source: |
+      zones = array!(object!(object!(.data).viewer).zones)
+      g = object!(array!(object!(zones[0]).httpRequests1dGroups)[0])
+      . = {"date": object!(g.dimensions).date, "sum": g.sum}
+  cf_day:
+    type: remap
+    inputs: [cf_group]
+    source: |
+      sum = object!(.sum)
+      . = {
+        "_timestamp": to_unix_timestamp(now(), unit: "microseconds"),
+        "date": .date,
+        "requests": sum.requests,
+        "cached": sum.cachedRequests,
+        "threats": sum.threats,
+        "bytes": sum.bytes,
+      }
+  cf_country:
+    type: remap
+    inputs: [cf_group]
+    source: |
+      ts = to_unix_timestamp(now(), unit: "microseconds")
+      date = .date
+      . = map_values(array!(object!(.sum).countryMap)) -> |c| {
+        c = object!(c)
+        {"_timestamp": ts, "date": date, "country": c.clientCountryName, "requests": c.requests}
       }
   journal_time:
     type: remap
@@ -91,7 +137,7 @@ sinks:
         Authorization: SECRET[o2.auth]
   o2_audit:
     type: http
-    inputs: [audit_time]
+    inputs: [audit_quiet]
     uri: http://127.0.0.1:5080/api/default/audit/_json
     method: post
     encoding:
@@ -103,6 +149,26 @@ sinks:
     type: http
     inputs: [pve_rows]
     uri: http://127.0.0.1:5080/api/default/proxmox/_json
+    method: post
+    encoding:
+      codec: json
+    request:
+      headers:
+        Authorization: SECRET[o2.auth]
+  o2_cloudflare:
+    type: http
+    inputs: [cf_day]
+    uri: http://127.0.0.1:5080/api/default/cloudflare/_json
+    method: post
+    encoding:
+      codec: json
+    request:
+      headers:
+        Authorization: SECRET[o2.auth]
+  o2_cloudflare_country:
+    type: http
+    inputs: [cf_country]
+    uri: http://127.0.0.1:5080/api/default/cloudflare_country/_json
     method: post
     encoding:
       codec: json

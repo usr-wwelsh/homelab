@@ -367,7 +367,7 @@ jq -e '.systemd.units[]? | select(.name == "sshd.service" and .mask == true)' <<
 hk=$(mktemp -d)
 ssh-keygen -q -t ed25519 -N '' -C test -f "$hk/k"
 test_hostkey=$(base64 -w0 "$hk/k")
-sites_env="PVE_HOST=pve.example:8006 PVE_TOKEN_ID=audit@pve!vitals PVE_TOKEN_SECRET=00000000-aaaa-bbbb-cccc-dddddddddddd OMNIMUX_JWT_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef SITES_SSH_HOST_KEY=$test_hostkey OPENOBSERVE_ROOT_PASSWORD=Sup3r-secret-pass!"
+sites_env="CLOUDFLARE_API_TOKEN=cfTestToken_0123456789abcdefghijklmnopqrstuv CLOUDFLARE_ZONE_ID=0123456789abcdef0123456789abcdef PVE_HOST=pve.example:8006 PVE_TOKEN_ID=audit@pve!vitals PVE_TOKEN_SECRET=00000000-aaaa-bbbb-cccc-dddddddddddd OMNIMUX_JWT_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef SITES_SSH_HOST_KEY=$test_hostkey OPENOBSERVE_ROOT_PASSWORD=Sup3r-secret-pass!"
 rendered_sites=$(env $sites_env scripts/render-sites.sh 2>/dev/null || true)
 jq -e '.storage.files[] | select(.path == "/etc/vitalsvg/pve.env" and .mode == 256 and .user.name == "web")' <<<"$rendered_sites" >/dev/null 2>&1 \
   || { echo "rendered sites config must carry a 0400 web-owned Proxmox env file"; fail=1; }
@@ -395,6 +395,18 @@ vec_auth=$(jq -r '.storage.files[]? | select(.path == "/var/home/web/vector/secr
 vec_secrets=$(jq -r '.storage.files[]? | select(.path == "/var/home/web/vector/secrets.json") | .contents.source' <<<"$rendered_sites" 2>/dev/null | sed 's/^data:,//' | python3 -c 'import sys,urllib.parse;sys.stdout.write(urllib.parse.unquote(sys.stdin.read()))')
 [[ $(jq -r '.pve_auth // empty' <<<"$vec_secrets") == "PVEAPIToken=audit@pve!vitals=00000000-aaaa-bbbb-cccc-dddddddddddd" && $(jq -r '.pve_host // empty' <<<"$vec_secrets") == "pve.example:8006" ]] \
   || { echo "vector secrets file must carry pve_auth (PVEAPIToken=id=secret) and pve_host"; fail=1; }
+[[ $(jq -r '.cf_auth // empty' <<<"$vec_secrets") == "Bearer cfTestToken_0123456789abcdefghijklmnopqrstuv" ]] \
+  || { echo "vector secrets file must carry cf_auth (Bearer token)"; fail=1; }
+jq -e '.cf_body | fromjson | .query | contains("0123456789abcdef0123456789abcdef") and contains("httpRequests1dGroups") and contains("date_geq")' <<<"$vec_secrets" >/dev/null 2>&1 \
+  || { echo "vector secrets file must carry a cf_body GraphQL query scoped to the zone"; fail=1; }
+grep -q 'SECRET\[o2.cf_auth\]' butane/files/sites/vector.yaml && grep -q 'SECRET\[o2.cf_body\]' butane/files/sites/vector.yaml \
+  || { echo "vector must poll Cloudflare analytics with the token and query from the secrets file"; fail=1; }
+env ${sites_env#* } scripts/render-sites.sh >/dev/null 2>&1 \
+  && { echo "render-sites must require CLOUDFLARE_API_TOKEN"; fail=1; }
+env $sites_env CLOUDFLARE_ZONE_ID=nothex scripts/render-sites.sh >/dev/null 2>&1 \
+  && { echo "render-sites must reject a zone id that is not 32 hex chars"; fail=1; }
+env $sites_env CLOUDFLARE_API_TOKEN=$'x\nEVIL=1' scripts/render-sites.sh >/dev/null 2>&1 \
+  && { echo "render-sites must reject a Cloudflare token with newlines"; fail=1; }
 pub=butane/files/sites/ssh_host_ed25519_key.pub
 ssh-keygen -l -f "$pub" 2>/dev/null | grep -q 'ED25519' \
   || { echo "$pub must be a valid ed25519 public key"; fail=1; }

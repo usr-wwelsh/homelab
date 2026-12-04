@@ -88,3 +88,39 @@ tests:
         conditions:
           - type: vrl
             source: 'exists(.id) && exists(.type) && is_integer(._timestamp)'
+  - name: auditd's own selinux denials on systemd sockets are not shipped to openobserve
+    inputs:
+      - insert_at: audit_time
+        type: vrl
+        source: |
+          .message = "AVC avc:  denied  { read } for  pid=1429 comm=\"auditd\" name=\"io.systemd.Home\" scontext=system_u:system_r:auditd_t:s0 tcontext=system_u:object_r:systemd_userdbd_runtime_t:s0 tclass=sock_file permissive=0"
+          .timestamp = t'2026-12-03T19:36:35Z'
+    no_outputs_from:
+      - audit_quiet
+  - name: other selinux denials still reach openobserve
+    inputs:
+      - insert_at: audit_time
+        type: vrl
+        source: |
+          .message = "AVC avc:  denied  { read } for  pid=7 comm=\"nginx\" scontext=system_u:system_r:container_t:s0 tcontext=system_u:object_r:etc_t:s0 tclass=file permissive=0"
+          .timestamp = t'2026-12-03T19:36:35Z'
+    outputs:
+      - extract_from: audit_quiet
+        conditions:
+          - type: vrl
+            source: 'contains(string!(.message), "container_t")'
+  - name: cloudflare daily analytics become a totals row and one row per country
+    inputs:
+      - insert_at: cf_group
+        type: vrl
+        source: |
+          . = parse_json!(s'{"data":{"viewer":{"zones":[{"httpRequests1dGroups":[{"dimensions":{"date":"2026-12-04"},"sum":{"requests":140,"cachedRequests":21,"threats":1,"bytes":7005319,"countryMap":[{"clientCountryName":"US","requests":100},{"clientCountryName":"CN","requests":40}]}}]}]}}}')
+    outputs:
+      - extract_from: cf_day
+        conditions:
+          - type: vrl
+            source: '.requests == 140 && .cached == 21 && .threats == 1 && .bytes == 7005319 && .date == "2026-12-04" && is_integer(._timestamp)'
+      - extract_from: cf_country
+        conditions:
+          - type: vrl
+            source: '.country == "US" && .requests == 100 && .date == "2026-12-04" && is_integer(._timestamp)'
