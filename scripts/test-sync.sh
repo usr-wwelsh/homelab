@@ -53,10 +53,10 @@ log_count() { grep -c "$1" "$t/log" || true; }
 run() {
   env PATH="$t/bin:$PATH" STUB_LOG="$t/log" GIT_ALLOW_PROTOCOL=file \
     SYNC_URL="$origin" SYNC_STATE="$t/state" SYNC_SIGNERS="$t/signers" \
-    SYNC_QUADLET_DIR="$t/q" SYNC_NGINX_DIR="$t/n" SYNC_VECTOR_DIR="$t/v" SYNC_QUADLET_BIN="$t/bin/quadlet" \
+    SYNC_QUADLET_DIR="$t/q" SYNC_NGINX_DIR="$t/n" SYNC_VECTOR_DIR="$t/v" SYNC_PODPROXY_DIR="$t/p" SYNC_QUADLET_BIN="$t/bin/quadlet" \
     SYNC_NGINX_OWNER="$(id -un):$(id -gn)" SYNC_HEALTH_TIMEOUT=2 "$script"
 }
-mkdir -p "$t/q" "$t/n" "$t/v"
+mkdir -p "$t/q" "$t/n" "$t/v" "$t/p"
 : >"$t/log"
 
 printf 'Image=x@sha256:aa\n' >"$d/quadlets/nginx.container"
@@ -64,6 +64,7 @@ printf 'Image=y:stable\n' >"$d/quadlets/vitalsvg.container"
 printf '[Pod]\nPodName=sites\n' >"$d/quadlets/sites.pod"
 echo v1 >"$d/nginx.conf"
 echo vec1 >"$d/vector.yaml"
+echo pp1 >"$d/podproxy.conf"
 printf 'Image=v:1\n' >"$d/quadlets/vector.container"
 commit one; c1=$(head)
 
@@ -72,6 +73,8 @@ ok "first signed commit must apply" run
 [[ $(cat "$t/n/nginx.conf" 2>/dev/null) == v1 ]] || { echo "sync: nginx.conf must be installed"; fail=1; }
 [[ -f $t/q/sites.pod && -f $t/q/vitalsvg.container ]] || { echo "sync: quadlets must be installed"; fail=1; }
 [[ $(cat "$t/v/vector.yaml" 2>/dev/null) == vec1 ]] || { echo "sync: vector.yaml must be installed"; fail=1; }
+[[ $(cat "$t/p/nginx.conf" 2>/dev/null) == pp1 ]] || { echo "sync: podproxy.conf must be installed as nginx.conf in the podproxy dir"; fail=1; }
+[[ $(stat -c %a "$t/p/nginx.conf" 2>/dev/null) == 444 ]] || { echo "sync: podproxy nginx.conf must be 0444"; fail=1; }
 [[ $(stat -c %a "$t/v/vector.yaml") == 444 ]] || { echo "sync: vector.yaml must be 0444"; fail=1; }
 [[ $(stat -c %a "$t/n/nginx.conf") == 444 ]] || { echo "sync: nginx.conf must be 0444"; fail=1; }
 
@@ -93,6 +96,14 @@ ok "vector.yaml change must apply" run
 grep -q 'restart vector.service' "$t/log" || { echo "sync: changed vector.yaml must restart vector"; fail=1; }
 grep -q 'restart nginx.service' "$t/log" && { echo "sync: vector.yaml change must not restart nginx"; fail=1; }
 c2=$c2v
+
+echo pp2 >"$d/podproxy.conf"; commit podproxychange; c2p=$(head)
+: >"$t/log"
+ok "podproxy.conf change must apply" run
+[[ $(cat "$t/p/nginx.conf") == pp2 ]] || { echo "sync: changed podproxy.conf must be installed"; fail=1; }
+grep -q 'restart podproxy.service' "$t/log" || { echo "sync: changed podproxy.conf must restart podproxy"; fail=1; }
+grep -q 'restart nginx.service' "$t/log" && { echo "sync: podproxy.conf change must not restart nginx"; fail=1; }
+c2=$c2p
 
 echo v3 >"$d/nginx.conf"; git -C "$origin" add -A; git -C "$origin" commit -q --no-gpg-sign -m unsigned
 no "unsigned commit must be refused" run

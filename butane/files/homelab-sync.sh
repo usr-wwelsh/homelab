@@ -7,6 +7,7 @@ signers=${SYNC_SIGNERS:-/etc/homelab-sync/allowed_signers}
 qdir=${SYNC_QUADLET_DIR:-/etc/containers/systemd/users/1001}
 ndir=${SYNC_NGINX_DIR:-/var/home/web/nginx}
 vdir=${SYNC_VECTOR_DIR:-/var/home/web/vector}
+pdir=${SYNC_PODPROXY_DIR:-/var/home/web/podproxy}
 quadlet=${SYNC_QUADLET_BIN:-/usr/libexec/podman/quadlet}
 owner=${SYNC_NGINX_OWNER:-web:web}
 user=${SYNC_USER:-web}
@@ -68,6 +69,12 @@ rollout() {
     chown "$owner" "$vdir/vector.yaml.new"
     mv -f "$vdir/vector.yaml.new" "$vdir/vector.yaml"
     restart+=(vector.service)
+  fi
+  if [[ ! -f $pdir/nginx.conf ]] || ! cmp -s "$dir/podproxy.conf" "$pdir/nginx.conf"; then
+    install -m 444 "$dir/podproxy.conf" "$pdir/nginx.conf.new"
+    chown "$owner" "$pdir/nginx.conf.new"
+    mv -f "$pdir/nginx.conf.new" "$pdir/nginx.conf"
+    restart+=(podproxy.service)
   fi
   as_user systemctl --user daemon-reload
   if printf '%s\n' "${restart[@]}" | grep -qx 'sites-pod.service'; then
