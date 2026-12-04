@@ -197,13 +197,13 @@ grep -qF 'if ($request_method != GET) { return 405; }' <<<"$ppc" \
 grep -qF 'location = /containers/json' <<<"$ppc" && grep -qF 'location ~ "^/containers/[0-9a-f]{64}/stats$"' <<<"$ppc" && grep -qF 'location / { return 404; }' <<<"$ppc" \
   || { echo "podproxy must allow only the container list and stats, everything else 404"; fail=1; }
 vsq=$(file_body "$sites" /etc/containers/systemd/users/1001/vitalsvg.container)
-for k in Volume=podproxy-run:/run/proxy:ro Environment=VITALSVG_DOCKER_ENABLED=true Environment=VITALSVG_DOCKER_SOCKET=/run/proxy/podman.sock; do
+for k in Volume=podproxy-run:/run/proxy:ro Environment=VITALSVG_DOCKER_ENABLED=true Environment=VITALSVG_DOCKER_SOURCE=podman Environment=VITALSVG_DOCKER_SOCKET=/run/proxy/podman.sock; do
   grep -qxF "$k" <<<"$vsq" || { echo "vitalsvg.container must set $k"; fail=1; }
 done
 grep -q 'podman.sock:' <<<"$vsq" && { echo "vitalsvg must never mount the real podman socket, only the proxy's"; fail=1; }
 for q in nginx vitalsvg research-digest navidrome omnimux-api omnimux-web openobserve vector podproxy; do
   grep -qx "ContainerName=$q" <<<"$(file_body "$sites" /etc/containers/systemd/users/1001/$q.container)" \
-    || { echo "$q.container must set ContainerName=$q so badges read /badge/docker/$q"; fail=1; }
+    || { echo "$q.container must set ContainerName=$q so badges read /badge/podman/$q"; fail=1; }
 done
 scripts/test-sync.sh || fail=1
 scripts/test-mirror.sh || fail=1

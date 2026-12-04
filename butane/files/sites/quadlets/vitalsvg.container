@@ -13,6 +13,7 @@ Volume=/var/home/web/pve-root-ca.pem:/etc/pve-ca.pem:ro,Z
 Environment=VITALSVG_PORT=9100
 Environment=VITALSVG_DATA_DIR=/data
 Environment=VITALSVG_DOCKER_ENABLED=true
+Environment=VITALSVG_DOCKER_SOURCE=podman
 Environment=VITALSVG_DOCKER_SOCKET=/run/proxy/podman.sock
 Environment=SSL_CERT_FILE=/etc/pve-ca.pem
 EnvironmentFile=/etc/vitalsvg/pve.env
