@@ -51,6 +51,14 @@ grep -q "^Volume=/var/home/web/nginx/nginx.conf:/etc/nginx/nginx.conf:ro,Z$" <<<
   || { echo "nginx quadlet must mount the web-owned config with ,Z"; fail=1; }
 
 ngx_conf=$(file_body "$sites" /var/home/web/nginx/nginx.conf)
+for host in vitals omnimux research; do
+  blk=$(awk -v h="server_name $host.wwel.sh;" 'index($0,h){f=1} f{print} f&&/^  }$/{exit}' <<<"$ngx_conf")
+  grep -q 'location = /robots.txt' <<<"$blk" && grep -q 'Content-Signal: search=' <<<"$blk" \
+    || { echo "$host.wwel.sh must serve its own robots.txt with a Content-Signal"; fail=1; }
+done
+omx_robots=$(awk 'index($0,"server_name omnimux.wwel.sh;"){f=1} f&&/location = \/robots.txt/{g=1} g{print} g&&/^    }$/{exit}' <<<"$ngx_conf")
+grep -q 'Disallow: /\\n' <<<"$omx_robots" && grep -q 'search=no' <<<"$omx_robots" \
+  || { echo "omnimux.wwel.sh must stay out of search"; fail=1; }
 for host in vitals omnimux; do
   blk=$(awk -v h="server_name $host.wwel.sh;" 'index($0,h){f=1} f{print} f&&/^  }$/{exit}' <<<"$ngx_conf")
   for hdr in Content-Security-Policy X-Content-Type-Options X-Frame-Options Referrer-Policy Permissions-Policy Cross-Origin-Opener-Policy; do
