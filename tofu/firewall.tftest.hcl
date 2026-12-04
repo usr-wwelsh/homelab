@@ -6,7 +6,6 @@ variables {
   dev_machine_ip    = "198.51.100.22"
   cloudflared_ip    = "198.51.100.201"
   sites_ip          = "198.51.100.202"
-  suricata_ip       = "198.51.100.107"
   lan_cidr          = "198.51.100.0/24"
   firewall_enforced = ["sites", "cloudflared"]
 }
@@ -36,12 +35,12 @@ run "both_vms_deny_by_default_in_both_directions" {
   }
 }
 
-run "sites_accepts_only_cloudflared_on_8080_the_dev_machine_on_22_and_5080_and_ct107_on_5080" {
+run "sites_accepts_only_cloudflared_on_8080_and_the_dev_machine_on_22_and_5080" {
   command = plan
 
   assert {
-    condition     = length([for r in proxmox_virtual_environment_firewall_rules.sites.rule : r if r.type == "in"]) == 4
-    error_message = "sites must have exactly four inbound rules"
+    condition     = length([for r in proxmox_virtual_environment_firewall_rules.sites.rule : r if r.type == "in"]) == 3
+    error_message = "sites must have exactly three inbound rules"
   }
   assert {
     condition     = length([for r in proxmox_virtual_environment_firewall_rules.sites.rule : r if r.type == "in" && r.action == "ACCEPT" && r.proto == "tcp" && r.dport == "8080" && r.source == var.cloudflared_ip]) == 1
@@ -53,11 +52,7 @@ run "sites_accepts_only_cloudflared_on_8080_the_dev_machine_on_22_and_5080_and_c
   }
   assert {
     condition     = length([for r in proxmox_virtual_environment_firewall_rules.sites.rule : r if r.type == "in" && r.action == "ACCEPT" && r.proto == "tcp" && r.dport == "5080" && r.source == var.dev_machine_ip]) == 1
-    error_message = "sites must accept the OpenObserve UI on 5080/tcp from the dev machine (flows row 5)"
-  }
-  assert {
-    condition     = length([for r in proxmox_virtual_environment_firewall_rules.sites.rule : r if r.type == "in" && r.action == "ACCEPT" && r.proto == "tcp" && r.dport == "5080" && r.source == var.suricata_ip]) == 1
-    error_message = "sites must accept 5080/tcp from CT107 only, for the Suricata alert push (flows row 15)"
+    error_message = "sites must accept the OpenObserve UI on 5080/tcp from the dev machine only (flows row 5)"
   }
 }
 
