@@ -1,0 +1,20 @@
+tests:
+  - name: suricata alerts keep their fields and take the event time in microseconds
+    inputs:
+      - insert_at: alerts
+        type: log
+        log_fields:
+          message: '{"timestamp":"2026-12-04T03:49:00.123456+0000","event_type":"alert","src_ip":"203.0.113.9","dest_ip":"192.168.0.201","alert":{"signature_id":2210045,"signature":"SURICATA STREAM ESTABLISHED invalid ack","severity":3}}'
+    outputs:
+      - extract_from: alerts
+        conditions:
+          - type: vrl
+            source: '.alert.signature_id == 2210045 && .src_ip == "203.0.113.9" && ._timestamp == 1796356140123456 && .host == "suricata"'
+  - name: lines that are not json are dropped instead of poisoning the stream
+    inputs:
+      - insert_at: alerts
+        type: log
+        log_fields:
+          message: "not json"
+    no_outputs_from:
+      - alerts

@@ -1,0 +1,35 @@
+data_dir: /var/lib/vector
+
+secret:
+  o2:
+    type: file
+    path: /etc/vector/secrets.json
+
+sources:
+  eve_alerts:
+    type: file
+    include: [/var/log/suricata/alerts.json]
+    read_from: end
+
+transforms:
+  alerts:
+    type: remap
+    inputs: [eve_alerts]
+    drop_on_error: true
+    source: |
+      parsed = object!(parse_json!(.message))
+      . = parsed
+      ._timestamp = to_unix_timestamp(parse_timestamp!(.timestamp, format: "%Y-%m-%dT%H:%M:%S%.f%z"), unit: "microseconds")
+      .host = "suricata"
+
+sinks:
+  o2_suricata:
+    type: http
+    inputs: [alerts]
+    uri: SECRET[o2.suricata_uri]
+    method: post
+    encoding:
+      codec: json
+    request:
+      headers:
+        Authorization: SECRET[o2.auth]

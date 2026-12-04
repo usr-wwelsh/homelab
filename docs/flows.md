@@ -20,5 +20,6 @@ Internal addresses are not in this repo. Rules reference named aliases (`adguard
 | 12 | both VMs | updates.coreos.fedoraproject.org | 443 | Zincati update check |
 | 13 | both VMs | quay.io | 443 | OS image pull (`ostree-image-signed:docker://quay.io/fedora/fedora-coreos:stable`). Update polling verified; the first real pull is not yet observed |
 | 14 | cloudflared VM | docker.io | 443 | Image pull for cloudflared, digest-pinned |
+| 15 | CT107 | sites VM | 5080/tcp | Suricata alert push (Vector on CT107 to OpenObserve, own non-root user) |
 
 Explicitly denied: sites VM to cloudflared VM (any), cloudflared VM to anything else not listed, VM to LAN except #7, #9, #10.

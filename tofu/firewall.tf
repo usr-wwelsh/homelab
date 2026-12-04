@@ -14,6 +14,10 @@ variable "cloudflared_ip" {
   type = string
 }
 
+variable "suricata_ip" {
+  type = string
+}
+
 variable "sites_ip" {
   type = string
 }
@@ -74,6 +78,14 @@ resource "proxmox_virtual_environment_firewall_rules" "sites" {
     dport   = "5080"
     source  = var.dev_machine_ip
     comment = "flows 5: dev machine openobserve ui"
+  }
+  rule {
+    type    = "in"
+    action  = "ACCEPT"
+    proto   = "tcp"
+    dport   = "5080"
+    source  = var.suricata_ip
+    comment = "flows 15: ct107 suricata alert push"
   }
   rule {
     type    = "out"
