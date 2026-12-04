@@ -73,6 +73,12 @@ storage:
       group:
         name: web
       mode: 0755
+    - path: /var/home/web/podproxy
+      user:
+        name: web
+      group:
+        name: web
+      mode: 0755
   files:
     - path: /etc/zincati/config.d/55-update-window.toml
       mode: 0644
@@ -115,6 +121,14 @@ storage:
       mode: 0444
       contents:
         local: files/sites/vector.yaml
+    - path: /var/home/web/podproxy/nginx.conf
+      user:
+        name: web
+      group:
+        name: web
+      mode: 0444
+      contents:
+        local: files/sites/podproxy.conf
     - path: /etc/audit/rules.d/audit.rules
       mode: 0640
       overwrite: true
@@ -156,6 +170,9 @@ storage:
     - path: /etc/containers/systemd/users/1001/vector.container
       contents:
         local: files/sites/quadlets/vector.container
+    - path: /etc/containers/systemd/users/1001/podproxy.container
+      contents:
+        local: files/sites/quadlets/podproxy.container
     - path: /usr/local/bin/homelab-sync
       mode: 0755
       contents:

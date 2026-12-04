@@ -176,6 +176,35 @@ grep -q '^AutoUpdate=registry$' <<<"$(file_body "$sites" /etc/containers/systemd
   || { echo "vitalsvg must track its stable tag with AutoUpdate=registry"; fail=1; }
 grep -qE '^Image=ghcr\.io/usr-wwelsh/vitalsvg:stable$' <<<"$(file_body "$sites" /etc/containers/systemd/users/1001/vitalsvg.container)" \
   || { echo "vitalsvg must follow the stable tag"; fail=1; }
+
+for q in podproxy.container; do
+  has_file "$sites" "/etc/containers/systemd/users/1001/$q" || { echo "sites VM missing quadlet $q"; fail=1; }
+done
+has_file "$sites" /var/home/web/podproxy/nginx.conf || { echo "sites VM must ship the podman proxy config"; fail=1; }
+jq -e '.storage.files[] | select(.path == "/var/home/web/podproxy/nginx.conf" and .user.name == "web")' <<<"$sites" >/dev/null \
+  || { echo "podproxy nginx.conf must be owned by the rootless user so podman can relabel it"; fail=1; }
+ppq=$(file_body "$sites" /etc/containers/systemd/users/1001/podproxy.container 2>/dev/null || true)
+for k in Pod=sites.pod ContainerName=podproxy ReadOnly=true DropCapability=ALL NoNewPrivileges=true SecurityLabelDisable=true User=0 Volume=%t/podman/podman.sock:/run/podman/podman.sock Volume=/var/home/web/podproxy/nginx.conf:/etc/nginx/nginx.conf:ro,Z Volume=podproxy-run:/run/proxy; do
+  grep -qxF "$k" <<<"$ppq" || { echo "podproxy.container must set $k"; fail=1; }
+done
+grep -qE '^Image=ghcr\.io/usr-wwelsh/sites-nginx@sha256:[0-9a-f]{64}$' <<<"$ppq" \
+  || { echo "podproxy must run the patched nginx image pinned by digest"; fail=1; }
+ppc=$(file_body "$sites" /var/home/web/podproxy/nginx.conf 2>/dev/null || true)
+grep -q 'listen unix:/run/proxy/podman.sock;' <<<"$ppc" \
+  || { echo "podproxy must listen on the shared unix socket"; fail=1; }
+grep -qF 'if ($request_method != GET) { return 405; }' <<<"$ppc" \
+  || { echo "podproxy must reject every method but GET"; fail=1; }
+grep -qF 'location = /containers/json' <<<"$ppc" && grep -qF 'location ~ "^/containers/[0-9a-f]{64}/stats$"' <<<"$ppc" && grep -qF 'location / { return 404; }' <<<"$ppc" \
+  || { echo "podproxy must allow only the container list and stats, everything else 404"; fail=1; }
+vsq=$(file_body "$sites" /etc/containers/systemd/users/1001/vitalsvg.container)
+for k in Volume=podproxy-run:/run/proxy:ro Environment=VITALSVG_DOCKER_ENABLED=true Environment=VITALSVG_DOCKER_SOCKET=/run/proxy/podman.sock; do
+  grep -qxF "$k" <<<"$vsq" || { echo "vitalsvg.container must set $k"; fail=1; }
+done
+grep -q 'podman.sock:' <<<"$vsq" && { echo "vitalsvg must never mount the real podman socket, only the proxy's"; fail=1; }
+for q in nginx vitalsvg research-digest navidrome omnimux-api omnimux-web openobserve vector podproxy; do
+  grep -qx "ContainerName=$q" <<<"$(file_body "$sites" /etc/containers/systemd/users/1001/$q.container)" \
+    || { echo "$q.container must set ContainerName=$q so badges read /badge/docker/$q"; fail=1; }
+done
 scripts/test-sync.sh || fail=1
 scripts/test-mirror.sh || fail=1
 scripts/test-firewall.sh || fail=1

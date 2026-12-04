@@ -6,6 +6,7 @@ After=omnimux-api.service
 Image=ghcr.io/usr-wwelsh/omnimux-web:stable
 AutoUpdate=registry
 Pod=sites.pod
+ContainerName=omnimux-web
 ReadOnly=true
 DropCapability=ALL
 NoNewPrivileges=true

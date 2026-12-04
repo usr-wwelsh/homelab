@@ -5,6 +5,7 @@ Description=Research Digest
 Image=ghcr.io/usr-wwelsh/research-digest:stable
 AutoUpdate=registry
 Pod=sites.pod
+ContainerName=research-digest
 Environment=ADDR=127.0.0.1:9101
 ReadOnly=true
 DropCapability=ALL

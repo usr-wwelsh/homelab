@@ -1,15 +1,19 @@
 [Unit]
 Description=vitalSVG health badges
+After=podproxy.service
 
 [Container]
 Image=ghcr.io/usr-wwelsh/vitalsvg:stable
 AutoUpdate=registry
 Pod=sites.pod
+ContainerName=vitalsvg
 Volume=vitalsvg-data:/data
+Volume=podproxy-run:/run/proxy:ro
 Volume=/var/home/web/pve-root-ca.pem:/etc/pve-ca.pem:ro,Z
 Environment=VITALSVG_PORT=9100
 Environment=VITALSVG_DATA_DIR=/data
-Environment=VITALSVG_DOCKER_ENABLED=false
+Environment=VITALSVG_DOCKER_ENABLED=true
+Environment=VITALSVG_DOCKER_SOCKET=/run/proxy/podman.sock
 Environment=SSL_CERT_FILE=/etc/pve-ca.pem
 EnvironmentFile=/etc/vitalsvg/pve.env
 ReadOnly=true
