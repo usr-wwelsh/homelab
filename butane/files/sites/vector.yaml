@@ -30,6 +30,26 @@ sources:
     decoding:
       codec: json
 
+  pve_node:
+    type: http_client
+    endpoint: https://SECRET[o2.pve_host]/api2/json/nodes/wwel/status
+    scrape_interval_secs: 60
+    headers:
+      Authorization: ["SECRET[o2.pve_auth]"]
+    tls:
+      ca_file: /etc/vector/pve-ca.pem
+    decoding:
+      codec: json
+  pve_disks:
+    type: http_client
+    endpoint: https://SECRET[o2.pve_host]/api2/json/nodes/wwel/disks/list
+    scrape_interval_secs: 900
+    headers:
+      Authorization: ["SECRET[o2.pve_auth]"]
+    tls:
+      ca_file: /etc/vector/pve-ca.pem
+    decoding:
+      codec: json
   cf:
     type: http_client
     endpoint: https://api.cloudflare.com/client/v4/graphql
@@ -65,10 +85,6 @@ transforms:
     inputs: [split.audit]
     source: |
       ._timestamp = to_unix_timestamp(timestamp!(.timestamp), unit: "microseconds")
-  audit_quiet:
-    type: filter
-    inputs: [audit_time]
-    condition: '!(contains(string!(.message), "scontext=system_u:system_r:auditd_t:s0") && contains(string!(.message), "tclass=sock_file"))'
   pve_rows:
     type: remap
     inputs: [pve]
@@ -78,6 +94,37 @@ transforms:
         r = object!(r)
         r._timestamp = ts
         r
+      }
+  pve_node_row:
+    type: remap
+    inputs: [pve_node]
+    source: |
+      d = object!(.data)
+      mem = object!(d.memory)
+      root = object!(d.rootfs)
+      swap = object!(d.swap)
+      load = array!(d.loadavg)
+      . = {
+        "_timestamp": to_unix_timestamp(now(), unit: "microseconds"),
+        "cpu": d.cpu,
+        "mem_used": mem.used,
+        "mem_total": mem.total,
+        "mem_available": mem.available,
+        "root_used": root.used,
+        "root_total": root.total,
+        "swap_used": swap.used,
+        "swap_total": swap.total,
+        "load1": to_float!(load[0]),
+        "uptime": d.uptime,
+      }
+  pve_disk_rows:
+    type: remap
+    inputs: [pve_disks]
+    source: |
+      ts = to_unix_timestamp(now(), unit: "microseconds")
+      . = map_values(array!(object!(.).data)) -> |r| {
+        r = object!(r)
+        {"_timestamp": ts, "device": r.devpath, "model": r.model, "type": r.type, "size": r.size, "health": r.health, "wearout": r.wearout}
       }
   cf_group:
     type: remap
@@ -137,7 +184,7 @@ sinks:
         Authorization: SECRET[o2.auth]
   o2_audit:
     type: http
-    inputs: [audit_quiet]
+    inputs: [audit_time]
     uri: http://127.0.0.1:5080/api/default/audit/_json
     method: post
     encoding:
@@ -149,6 +196,26 @@ sinks:
     type: http
     inputs: [pve_rows]
     uri: http://127.0.0.1:5080/api/default/proxmox/_json
+    method: post
+    encoding:
+      codec: json
+    request:
+      headers:
+        Authorization: SECRET[o2.auth]
+  o2_proxmox_node:
+    type: http
+    inputs: [pve_node_row]
+    uri: http://127.0.0.1:5080/api/default/proxmox_node/_json
+    method: post
+    encoding:
+      codec: json
+    request:
+      headers:
+        Authorization: SECRET[o2.auth]
+  o2_proxmox_disks:
+    type: http
+    inputs: [pve_disk_rows]
+    uri: http://127.0.0.1:5080/api/default/proxmox_disks/_json
     method: post
     encoding:
       codec: json

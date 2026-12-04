@@ -88,27 +88,6 @@ tests:
         conditions:
           - type: vrl
             source: 'exists(.id) && exists(.type) && is_integer(._timestamp)'
-  - name: auditd's own selinux denials on systemd sockets are not shipped to openobserve
-    inputs:
-      - insert_at: audit_time
-        type: vrl
-        source: |
-          .message = "AVC avc:  denied  { read } for  pid=1429 comm=\"auditd\" name=\"io.systemd.Home\" scontext=system_u:system_r:auditd_t:s0 tcontext=system_u:object_r:systemd_userdbd_runtime_t:s0 tclass=sock_file permissive=0"
-          .timestamp = t'2026-12-03T19:36:35Z'
-    no_outputs_from:
-      - audit_quiet
-  - name: other selinux denials still reach openobserve
-    inputs:
-      - insert_at: audit_time
-        type: vrl
-        source: |
-          .message = "AVC avc:  denied  { read } for  pid=7 comm=\"nginx\" scontext=system_u:system_r:container_t:s0 tcontext=system_u:object_r:etc_t:s0 tclass=file permissive=0"
-          .timestamp = t'2026-12-03T19:36:35Z'
-    outputs:
-      - extract_from: audit_quiet
-        conditions:
-          - type: vrl
-            source: 'contains(string!(.message), "container_t")'
   - name: cloudflare daily analytics become a totals row and one row per country
     inputs:
       - insert_at: cf_group
@@ -124,3 +103,25 @@ tests:
         conditions:
           - type: vrl
             source: '.country == "US" && .requests == 100 && .date == "2026-12-04" && is_integer(._timestamp)'
+  - name: proxmox node status becomes one row of cpu, memory, root disk, swap, load and uptime
+    inputs:
+      - insert_at: pve_node_row
+        type: vrl
+        source: |
+          . = parse_json!(s'{"data":{"cpu":0.01,"uptime":3301122,"loadavg":["0.10","0.17","0.18"],"memory":{"used":100,"total":300,"available":150},"rootfs":{"used":10,"total":50},"swap":{"used":1,"total":8}}}')
+    outputs:
+      - extract_from: pve_node_row
+        conditions:
+          - type: vrl
+            source: '.cpu == 0.01 && .mem_used == 100 && .mem_total == 300 && .root_total == 50 && .swap_total == 8 && .load1 == 0.1 && .uptime == 3301122 && is_integer(._timestamp)'
+  - name: proxmox disk list becomes one row per disk with health and wearout but no serial
+    inputs:
+      - insert_at: pve_disk_rows
+        type: vrl
+        source: |
+          . = parse_json!(s'{"data":[{"devpath":"/dev/nvme0n1","model":"KINGSTON","type":"nvme","size":1024,"health":"PASSED","wearout":96,"serial":"SECRET123"},{"devpath":"/dev/sda","model":"SSD","type":"ssd","size":512,"health":"PASSED","wearout":"N/A","serial":"SECRET456"}]}')
+    outputs:
+      - extract_from: pve_disk_rows
+        conditions:
+          - type: vrl
+            source: '.device == "/dev/nvme0n1" && .health == "PASSED" && .wearout == 96 && !exists(.serial) && is_integer(._timestamp)'
