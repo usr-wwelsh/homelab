@@ -63,6 +63,10 @@ if bad:
     print("scanner map mismatch:", ", ".join(bad))
     sys.exit(1)
 PY
+grep -qF '"cc":"$http_cf_ipcountry"' <<<"$ngx_conf" \
+  || { echo "nginx access log must record the Cloudflare country as cc, the traffic dashboard groups by it"; fail=1; }
+grep -qF '"scan":$scanner' <<<"$ngx_conf" \
+  || { echo "nginx access log must record the scanner flag as scan"; fail=1; }
 for host in vitals research; do
   blk=$(awk -v h="server_name $host.wwel.sh;" 'index($0,h){f=1} f{print} f&&/^  }$/{exit}' <<<"$ngx_conf")
   grep -qF 'if ($request_method !~ ^(GET|HEAD)$) {' <<<"$blk" \
