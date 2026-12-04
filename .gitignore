@@ -9,3 +9,4 @@
 !butane/files/pve-root-ca.pem
 .env
 secrets.yaml
+dashboards/
