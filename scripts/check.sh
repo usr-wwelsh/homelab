@@ -63,6 +63,13 @@ if bad:
     print("scanner map mismatch:", ", ".join(bad))
     sys.exit(1)
 PY
+for host in vitals research; do
+  blk=$(awk -v h="server_name $host.wwel.sh;" 'index($0,h){f=1} f{print} f&&/^  }$/{exit}' <<<"$ngx_conf")
+  grep -qF 'if ($request_method !~ ^(GET|HEAD)$) {' <<<"$blk" \
+    || { echo "$host.wwel.sh is read-only and must reject methods other than GET and HEAD"; fail=1; }
+done
+grep -nE '^      +add_header ' <<<"$ngx_conf" >/dev/null \
+  && { echo "add_header inside a location discards every inherited security header; keep add_header at server level"; fail=1; }
 for host in vitals omnimux research; do
   blk=$(awk -v h="server_name $host.wwel.sh;" 'index($0,h){f=1} f{print} f&&/^  }$/{exit}' <<<"$ngx_conf")
   grep -q 'location = /robots.txt' <<<"$blk" && grep -q 'Content-Signal: search=' <<<"$blk" \
