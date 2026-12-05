@@ -22,11 +22,14 @@ fixture=$(
   log 2001:db8::1 vitals.wwel.sh '/a|b`c<script>' 444 NL
   echo 'not json'
 )
+export SHAME_NOW=2026-12-05T12:34:56Z
 out=$("$script" <<<"$fixture")
 
 expect() { grep -qF -- "$2" <<<"$out" || { echo "shame: $1"; fail=1; }; }
 refute() { grep -qF -- "$2" <<<"$out" && { echo "shame: $1"; fail=1; }; return 0; }
 
+expect "report states when the stats were generated" 'Generated: 2026-12-05T12:34:56Z (UTC), covering the last 24h, refreshed hourly'
+[ "$(env -u SHAME_NOW "$script" <<<'' | head -1 | grep -cE '^Generated: [0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z \(UTC\)')" = 1 ] || { echo "shame: default timestamp must be the current UTC time"; fail=1; }
 expect "total blocked and unique paths are reported" 'Blocked: 10, unique paths: 7'
 expect "a path blocked three times shows with its count" '| `/.env` | 3 |'
 expect "a path blocked twice shows with its count" '| `/wp-config.backup.php` | 2 |'

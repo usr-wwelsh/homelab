@@ -11,6 +11,8 @@ case ${1:-} in
 esac
 hosts=${SHAME_HOSTS:-vitals.wwel.sh research.wwel.sh omnimux.wwel.sh}
 
+now=${SHAME_NOW:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}
+
 rows=$(jq -R -c --arg hosts "$hosts" '
   def kind:
     if test("wp-|wordpress"; "i") then "wordpress"
@@ -25,8 +27,10 @@ rows=$(jq -R -c --arg hosts "$hosts" '
 ')
 
 report() {
-  jq -s -r --argjson top "$top" '
+  jq -s -r --argjson top "$top" --arg now "$now" '
     def rank(k): group_by(.[k]) | map({k: .[0][k], n: length}) | sort_by(-.n, .k);
+    "Generated: \($now) (UTC), covering the last 24h, refreshed hourly",
+    "",
     "Blocked: \(length), unique paths: \(map(.path) | unique | length)",
     "",
     "| Kind | Blocked |", "|---|---|",
