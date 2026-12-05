@@ -2,6 +2,7 @@
 
 [![Read about the commits](https://img.shields.io/badge/commits-code%20blog-1a1a1a?style=flat-square)](https://wwel.sh/digest.html?repo=homelab)
 [![CI](https://github.com/usr-wwelsh/homelab/actions/workflows/ci.yml/badge.svg?style=flat-square)](https://github.com/usr-wwelsh/homelab/actions/workflows/ci.yml)
+[![wall of shame](https://img.shields.io/endpoint?url=https%3A%2F%2Fvitals.wwel.sh%2Fshame.json&style=flat-square)](https://vitals.wwel.sh/shame)
 
 [![homelab status](https://vitals.wwel.sh/badge/master.svg)](https://github.com/usr-wwelsh/vitalSVG)
 
