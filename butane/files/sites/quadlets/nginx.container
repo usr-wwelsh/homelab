@@ -6,6 +6,7 @@ Image=ghcr.io/usr-wwelsh/sites-nginx@sha256:bf160a4e97e4c500868909562055d67f9092
 Pod=sites.pod
 ContainerName=nginx
 Volume=/var/home/web/nginx/nginx.conf:/etc/nginx/nginx.conf:ro,Z
+Volume=/var/home/web/shame:/srv/shame:ro,z
 ReadOnly=true
 DropCapability=ALL
 NoNewPrivileges=true

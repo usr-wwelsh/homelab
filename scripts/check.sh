@@ -172,6 +172,16 @@ jq -e '.systemd.units[] | select(.name == "homelab-sync.timer" and .enabled == t
   || { echo "homelab-sync.timer must be enabled"; fail=1; }
 jq -e '.systemd.units[] | select(.name == "homelab-sync.service") | .contents | test("ExecStart=/usr/local/bin/homelab-sync") and test("NoNewPrivileges=true") and test("ProtectSystem=strict")' <<<"$sites" >/dev/null \
   || { echo "homelab-sync.service must run the script sandboxed"; fail=1; }
+jq -e '.storage.files[] | select(.path == "/usr/local/bin/shame" and .mode == 493)' <<<"$sites" >/dev/null \
+  || { echo "sites VM must ship an executable shame"; fail=1; }
+jq -e '.systemd.units[] | select(.name == "shame.timer" and .enabled == true)' <<<"$sites" >/dev/null \
+  || { echo "shame.timer must be enabled"; fail=1; }
+jq -e '.systemd.units[] | select(.name == "shame.service") | .contents | test("NoNewPrivileges=true") and test("ProtectSystem=strict") and test("ReadWritePaths=/var/home/web/shame\n")' <<<"$sites" >/dev/null \
+  || { echo "shame.service must run sandboxed with write access to its own directory only"; fail=1; }
+file_body "$sites" /var/home/web/nginx/nginx.conf | grep -qE 'location = /shame \{' \
+  || { echo "nginx.conf must serve /shame"; fail=1; }
+file_body "$sites" /etc/containers/systemd/users/1001/nginx.container | grep -qE '^Volume=/var/home/web/shame:/srv/shame:ro' \
+  || { echo "nginx must mount the shame directory read-only"; fail=1; }
 jq -e '.storage.links[]? | select(.path == "/etc/systemd/user/timers.target.wants/podman-auto-update.timer")' <<<"$sites" >/dev/null \
   || { echo "podman-auto-update.timer must be enabled for rootless quadlets"; fail=1; }
 file_body "$sites" /etc/systemd/user/podman-auto-update.timer.d/interval.conf | grep -qE '^OnCalendar=\*:0/[0-9]+$' \
@@ -213,6 +223,7 @@ scripts/test-sync.sh || fail=1
 scripts/test-mirror.sh || fail=1
 scripts/test-firewall.sh || fail=1
 scripts/test-image-changed.sh || fail=1
+scripts/test-shame.sh || fail=1
 bi=$(awk '/^  built-images:/{f=1;next} f&&/^  [a-z]/{exit} f{print}' .github/workflows/ci.yml)
 grep -q 'fetch-depth: 0' <<<"$bi" \
   || { echo "built-images needs full history so the changed-image range diff works"; fail=1; }

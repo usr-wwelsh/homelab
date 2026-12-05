@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+set -uo pipefail
+cd "$(dirname "$0")/.."
+script=$PWD/butane/files/shame.sh
+fail=0
+[ -x "$script" ] || { echo "shame: $script is missing or not executable"; exit 1; }
+
+log() { printf '{"t":"2026-12-05T00:00:00+00:00","ip":"%s","host":"%s","method":"GET","uri":"%s","status":%s,"cc":"%s","scan":1,"bytes":0,"ua":"x","rt":0.0}\n' "$@"; }
+
+fixture=$(
+  log 203.0.113.7 vitals.wwel.sh /.env 444 CN
+  log 203.0.113.7 vitals.wwel.sh "/.env?token=hunter2" 444 CN
+  log 198.51.100.9 research.wwel.sh /.env 444 RU
+  log 198.51.100.9 research.wwel.sh /wp-config.backup.php 444 RU
+  log 198.51.100.9 research.wwel.sh /wp-config.backup.php 444 RU
+  log 198.51.100.9 research.wwel.sh /shell.php 444 RU
+  log 198.51.100.9 research.wwel.sh /phpmyadmin/ 444 RU
+  log 198.51.100.9 research.wwel.sh /random-thing 444 RU
+  log 192.0.2.50 192.0.2.99 /.git/HEAD 444 US
+  log 192.0.2.1 vitals.wwel.sh / 200 US
+  log 192.0.2.1 vitals.wwel.sh /secret-ok 404 US
+  log 2001:db8::1 vitals.wwel.sh '/a|b`c<script>' 444 NL
+  echo 'not json'
+)
+out=$("$script" <<<"$fixture")
+
+expect() { grep -qF -- "$2" <<<"$out" || { echo "shame: $1"; fail=1; }; }
+refute() { grep -qF -- "$2" <<<"$out" && { echo "shame: $1"; fail=1; }; return 0; }
+
+expect "total blocked and unique paths are reported" 'Blocked: 10, unique paths: 7'
+expect "a path blocked three times shows with its count" '| `/.env` | 3 |'
+expect "a path blocked twice shows with its count" '| `/wp-config.backup.php` | 2 |'
+refute "paths blocked once are not listed" '/shell.php`'
+refute "paths blocked once are not listed (random)" 'random-thing'
+expect "wordpress wins over php for wp-config.backup.php" '| wordpress | 2 |'
+expect "env and git probes count as secrets" '| secrets | 4 |'
+expect "php probes are their own kind" '| php/asp/jsp/cgi | 1 |'
+expect "admin panels are their own kind" '| admin panels | 1 |'
+expect "unrecognised paths fall into other" '| other | 2 |'
+expect "known sites are counted" '| vitals.wwel.sh | 3 |'
+expect "unknown Host headers are lumped together" '| other | 1 |'
+refute "an IP used as Host never appears" '192.0.2.99'
+refute "served requests are not listed" 'secret-ok'
+refute "query strings are dropped" 'hunter2'
+refute "IPv4 addresses never appear" '203.0.113.7'
+refute "IPv4 addresses never appear (second)" '198.51.100.9'
+refute "IPv6 addresses never appear" '2001:db8'
+refute "country codes never appear" '| CN |'
+refute "markdown metacharacters in paths are neutralised" '<script>'
+refute "pipes in paths cannot break the table" 'a|b'
+[ "$("$script" <<<'' | wc -l)" -gt 0 ] || { echo "shame: empty input must still produce a report"; fail=1; }
+
+exit $fail

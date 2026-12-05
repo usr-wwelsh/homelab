@@ -79,6 +79,12 @@ storage:
       group:
         name: web
       mode: 0755
+    - path: /var/home/web/shame
+      user:
+        name: web
+      group:
+        name: web
+      mode: 0755
   files:
     - path: /etc/zincati/config.d/55-update-window.toml
       mode: 0644
@@ -177,6 +183,10 @@ storage:
       mode: 0755
       contents:
         local: files/homelab-sync.sh
+    - path: /usr/local/bin/shame
+      mode: 0755
+      contents:
+        local: files/shame.sh
     - path: /etc/homelab-sync/allowed_signers
       mode: 0444
       contents:
@@ -221,6 +231,33 @@ systemd:
         OnBootSec=3min
         OnUnitActiveSec=5min
         RandomizedDelaySec=30
+
+        [Install]
+        WantedBy=timers.target
+    - name: shame.service
+      contents: |
+        [Unit]
+        Description=Aggregate the last 24h of blocked scanner requests
+
+        [Service]
+        Type=oneshot
+        ExecStart=/bin/bash -c 'journalctl -t nginx --since=-24h -o cat --no-pager | /usr/local/bin/shame > /var/home/web/shame/shame.md.new && chown web:web /var/home/web/shame/shame.md.new && chmod 644 /var/home/web/shame/shame.md.new && mv -f /var/home/web/shame/shame.md.new /var/home/web/shame/shame.md'
+        NoNewPrivileges=true
+        PrivateTmp=true
+        ProtectSystem=strict
+        ProtectHome=read-only
+        ReadWritePaths=/var/home/web/shame
+        TimeoutStartSec=2min
+    - name: shame.timer
+      enabled: true
+      contents: |
+        [Unit]
+        Description=Refresh the wall of shame
+
+        [Timer]
+        OnBootSec=5min
+        OnUnitActiveSec=1h
+        RandomizedDelaySec=60
 
         [Install]
         WantedBy=timers.target
