@@ -3,10 +3,7 @@
 [![Read about the commits](https://img.shields.io/badge/commits-code%20blog-1a1a1a?style=flat-square)](https://wwel.sh/digest.html?repo=homelab)
 [![CI](https://github.com/usr-wwelsh/homelab/actions/workflows/ci.yml/badge.svg?style=flat-square)](https://github.com/usr-wwelsh/homelab/actions/workflows/ci.yml)
 
-[![sites status](https://vitals.wwel.sh/badge/proxmox/sites/status.svg)](https://github.com/usr-wwelsh/vitalSVG) [![sites cpu](https://vitals.wwel.sh/badge/proxmox/sites/cpu.svg)](https://github.com/usr-wwelsh/vitalSVG) [![sites ram](https://vitals.wwel.sh/badge/proxmox/sites/ram.svg)](https://github.com/usr-wwelsh/vitalSVG) [![sites uptime](https://vitals.wwel.sh/badge/proxmox/sites/uptime.svg)](https://github.com/usr-wwelsh/vitalSVG)
-[![sites cpu trend](https://vitals.wwel.sh/badge/proxmox/sites/sparkline.svg?metric=cpu)](https://github.com/usr-wwelsh/vitalSVG) [![sites ram trend](https://vitals.wwel.sh/badge/proxmox/sites/sparkline.svg?metric=ram)](https://github.com/usr-wwelsh/vitalSVG)
-
-[![cloudflared status](https://vitals.wwel.sh/badge/proxmox/cloudflared/status.svg)](https://github.com/usr-wwelsh/vitalSVG) [![cloudflared cpu](https://vitals.wwel.sh/badge/proxmox/cloudflared/cpu.svg)](https://github.com/usr-wwelsh/vitalSVG) [![cloudflared ram](https://vitals.wwel.sh/badge/proxmox/cloudflared/ram.svg)](https://github.com/usr-wwelsh/vitalSVG) [![cloudflared uptime](https://vitals.wwel.sh/badge/proxmox/cloudflared/uptime.svg)](https://github.com/usr-wwelsh/vitalSVG)
+[![homelab status](https://vitals.wwel.sh/badge/master.svg)](https://github.com/usr-wwelsh/vitalSVG)
 
 Hardened, declarative hosting for public sites on a Proxmox homelab. Internet-facing workloads run in their own Fedora CoreOS VMs instead of sharing the host kernel through LXCs. Everything is code: OpenTofu provisions, Butane/Ignition configures, rootless podman quadlets run the services. Currently serving [vitalSVG](https://vitals.wwel.sh), [Research Digest](https://research.wwel.sh) and [omniMux](https://omnimux.wwel.sh).
 
