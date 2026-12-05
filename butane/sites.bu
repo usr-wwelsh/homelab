@@ -241,7 +241,7 @@ systemd:
 
         [Service]
         Type=oneshot
-        ExecStart=/bin/bash -c 'journalctl -t nginx --since=-24h -o cat --no-pager | /usr/local/bin/shame > /var/home/web/shame/shame.md.new && chown web:web /var/home/web/shame/shame.md.new && chmod 644 /var/home/web/shame/shame.md.new && mv -f /var/home/web/shame/shame.md.new /var/home/web/shame/shame.md'
+        ExecStart=/bin/bash -c 'set -o pipefail; journalctl -t nginx --since=-24h -o cat --no-pager | /usr/local/bin/shame --publish /var/home/web/shame'
         NoNewPrivileges=true
         PrivateTmp=true
         ProtectSystem=strict

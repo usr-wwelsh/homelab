@@ -180,6 +180,10 @@ jq -e '.systemd.units[] | select(.name == "shame.service") | .contents | test("N
   || { echo "shame.service must run sandboxed with write access to its own directory only"; fail=1; }
 file_body "$sites" /var/home/web/nginx/nginx.conf | grep -qE 'location = /shame \{' \
   || { echo "nginx.conf must serve /shame"; fail=1; }
+file_body "$sites" /var/home/web/nginx/nginx.conf | grep -qE 'location = /shame\.json \{' \
+  || { echo "nginx.conf must serve /shame.json for the README badge"; fail=1; }
+jq -e '.systemd.units[] | select(.name == "shame.service") | .contents | test("shame --publish /var/home/web/shame")' <<<"$sites" >/dev/null \
+  || { echo "shame.service must publish through shame --publish"; fail=1; }
 file_body "$sites" /etc/containers/systemd/users/1001/nginx.container | grep -qE '^Volume=/var/home/web/shame:/srv/shame:ro' \
   || { echo "nginx must mount the shame directory read-only"; fail=1; }
 jq -e '.storage.links[]? | select(.path == "/etc/systemd/user/timers.target.wants/podman-auto-update.timer")' <<<"$sites" >/dev/null \

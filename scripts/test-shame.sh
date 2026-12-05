@@ -50,4 +50,21 @@ refute "markdown metacharacters in paths are neutralised" '<script>'
 refute "pipes in paths cannot break the table" 'a|b'
 [ "$("$script" <<<'' | wc -l)" -gt 0 ] || { echo "shame: empty input must still produce a report"; fail=1; }
 
+badge=$("$script" --badge <<<"$fixture")
+bexpect() { jq -e "$2" <<<"$badge" >/dev/null 2>&1 || { echo "shame: $1"; fail=1; }; }
+bexpect "badge is valid shields endpoint json" '.schemaVersion == 1 and (.label | type == "string") and (.message | type == "string")'
+bexpect "badge label names the page" '.label == "wall of shame"'
+bexpect "badge message carries blocked count, unique paths and window" '.message == "10 blocked · 7 paths · 24h"'
+bexpect "badge uses the dark label and red message colours" '.labelColor == "1a1a1a" and .color == "c0392b"'
+[ "$("$script" --badge <<<'' | jq -r .message)" = "0 blocked · 0 paths · 24h" ] || { echo "shame: empty input must give a zero badge"; fail=1; }
+
+pub=$(mktemp -d)
+trap 'rm -rf "$pub"' EXIT
+"$script" --publish "$pub" <<<"$fixture"
+[ "$(cat "$pub/shame.md")" = "$out" ] || { echo "shame: publish must write the same report as stdout mode"; fail=1; }
+[ "$(jq -r .message "$pub/shame.json")" = "10 blocked · 7 paths · 24h" ] || { echo "shame: publish must write the badge json"; fail=1; }
+[ "$(ls "$pub" | sort | tr '\n' ' ')" = "shame.json shame.md " ] || { echo "shame: publish must leave no temp files behind"; fail=1; }
+[ "$(stat -c %a "$pub/shame.md")" = 644 ] || { echo "shame: published files must be world-readable for nginx"; fail=1; }
+"$script" --publish "$pub/missing" <<<"$fixture" 2>/dev/null && { echo "shame: publish into a missing dir must fail"; fail=1; }
+
 exit $fail

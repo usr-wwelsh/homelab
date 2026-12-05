@@ -1,10 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
-top=${1:-10}
-[[ $top =~ ^[0-9]+$ ]] || { echo "usage: shame.sh [top-n] < nginx-json.log" >&2; exit 2; }
+usage() { echo "usage: shame [top-n | --badge | --publish DIR] < nginx-json.log" >&2; exit 2; }
+mode=md top=10 dir=
+case ${1:-} in
+  "") ;;
+  --badge) mode=badge ;;
+  --publish) mode=publish; dir=${2:-}; [[ -d $dir ]] || usage ;;
+  *[!0-9]*) usage ;;
+  *) top=$1 ;;
+esac
 hosts=${SHAME_HOSTS:-vitals.wwel.sh research.wwel.sh omnimux.wwel.sh}
 
-jq -R -c --arg hosts "$hosts" '
+rows=$(jq -R -c --arg hosts "$hosts" '
   def kind:
     if test("wp-|wordpress"; "i") then "wordpress"
     elif test("\\.env|\\.git|credential|secret|\\.aws|tfstate|\\.ssh|id_rsa|shadow|\\.htpasswd|\\.bak|\\.sql|\\.log$|\\.ya?ml$|\\.json$"; "i") then "secrets"
@@ -15,16 +22,42 @@ jq -R -c --arg hosts "$hosts" '
   | fromjson? | select(type == "object" and .status == 444)
   | (.uri | tostring | split("?")[0] | .[0:60] | gsub("[^A-Za-z0-9/._~%-]"; "?")) as $p
   | {path: $p, kind: ($p | kind), host: ((.host // "") as $h | if $known | index($h) then $h else "other" end)}
-' | jq -s -r --argjson top "$top" '
-  def rank(k): group_by(.[k]) | map({k: .[0][k], n: length}) | sort_by(-.n, .k);
-  "Blocked: \(length), unique paths: \(map(.path) | unique | length)",
-  "",
-  "| Kind | Blocked |", "|---|---|",
-  (rank("kind")[] | "| \(.k) | \(.n) |"),
-  "",
-  "| Path | Blocked |", "|---|---|",
-  (rank("path") | map(select(.n >= 2))[:$top][] | "| `\(.k)` | \(.n) |"),
-  "",
-  "| Site | Blocked |", "|---|---|",
-  (rank("host")[] | "| \(.k) | \(.n) |")
-'
+')
+
+report() {
+  jq -s -r --argjson top "$top" '
+    def rank(k): group_by(.[k]) | map({k: .[0][k], n: length}) | sort_by(-.n, .k);
+    "Blocked: \(length), unique paths: \(map(.path) | unique | length)",
+    "",
+    "| Kind | Blocked |", "|---|---|",
+    (rank("kind")[] | "| \(.k) | \(.n) |"),
+    "",
+    "| Path | Blocked |", "|---|---|",
+    (rank("path") | map(select(.n >= 2))[:$top][] | "| `\(.k)` | \(.n) |"),
+    "",
+    "| Site | Blocked |", "|---|---|",
+    (rank("host")[] | "| \(.k) | \(.n) |")
+  ' <<<"$rows"
+}
+
+badge() {
+  jq -s -c '{schemaVersion: 1, label: "wall of shame",
+    message: "\(length) blocked · \(map(.path) | unique | length) paths · 24h",
+    color: "c0392b", labelColor: "1a1a1a"}' <<<"$rows"
+}
+
+publish() {
+  tmp=$(mktemp -d -p "$dir")
+  trap 'rm -rf "${tmp:-}"' EXIT
+  report >"$tmp/shame.md"
+  badge >"$tmp/shame.json"
+  chmod 644 "$tmp/shame.md" "$tmp/shame.json"
+  mv -f "$tmp/shame.md" "$dir/shame.md"
+  mv -f "$tmp/shame.json" "$dir/shame.json"
+}
+
+case $mode in
+  md) report ;;
+  badge) badge ;;
+  publish) publish ;;
+esac
