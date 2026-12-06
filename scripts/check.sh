@@ -56,8 +56,8 @@ scanner_re=$(sed -n 's/^    ~\*(\(.*\)) 1;$/\1/p' <<<"$ngx_conf")
 python3 - "$scanner_re" <<'PY' || fail=1
 import re, sys
 rx = re.compile(sys.argv[1], re.I)
-drop = ["/index.php", "/wp-content/x.php", "/a/b.PHP", "/shell.asp", "/x.aspx", "/x.jsp", "/x.cgi", "/wp-includes/js/x.js", "/phpinfo", "/_profiler/phpinfo", "/.env", "/.git/config"]
-keep = ["/", "/robots.txt", "/_app/immutable/entry/start.js", "/api/library/stream/abc", "/api/resources", "/badge/master.svg", "/app/digest.html", "/.well-known/security.txt", "/icons/icon.svg"]
+drop = ["/index.php", "/wp-content/x.php", "/a/b.PHP", "/shell.asp", "/x.aspx", "/x.jsp", "/x.cgi", "/wp-includes/js/x.js", "/phpinfo", "/_profiler/phpinfo", "/.env", "/.git/config", "/actuator/env", "/actuator/configprops", "/firebase-adminsdk.json", "/webroot/index.php/_environment", "/.kube/config", "/.docker/config.json", "/.netrc", "/.aws/credentials", "/.aws/credentials.bak", "/s3-credentials.bak", "/slaabid.sql", "/info.php.bak", "/a.old", "/x.swp"]
+keep = ["/", "/robots.txt", "/_app/immutable/entry/start.js", "/api/library/stream/abc", "/api/resources", "/badge/master.svg", "/app/digest.html", "/.well-known/security.txt", "/icons/icon.svg", "/api/library/old-songs", "/app/backup-guide.html"]
 bad = [u for u in drop if not rx.search(u)] + [u for u in keep if rx.search(u)]
 if bad:
     print("scanner map mismatch:", ", ".join(bad))
