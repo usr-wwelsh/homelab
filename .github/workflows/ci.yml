@@ -56,6 +56,7 @@ jobs:
         with:
           image: ${{ matrix.image }}
           fail-build: true
+          output-format: table
           only-fixed: true
           severity-cutoff: ${{ github.event_name == 'schedule' && 'medium' || 'critical' }}
 
@@ -89,6 +90,7 @@ jobs:
         with:
           image: ghcr.io/usr-wwelsh/sites-${{ matrix.image }}:candidate
           fail-build: true
+          output-format: table
           only-fixed: true
           severity-cutoff: ${{ github.event_name == 'schedule' && 'medium' || 'critical' }}
       - if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.changed.outputs.changed == 'true'
