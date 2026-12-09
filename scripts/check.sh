@@ -225,6 +225,7 @@ for q in nginx vitalsvg research-digest navidrome omnimux-api omnimux-web openob
 done
 scripts/test-sync.sh || fail=1
 scripts/test-mirror.sh || fail=1
+scripts/test-suricata.sh || fail=1
 scripts/test-firewall.sh || fail=1
 scripts/test-image-changed.sh || fail=1
 scripts/test-shame.sh || fail=1
