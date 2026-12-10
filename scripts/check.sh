@@ -79,6 +79,14 @@ for host in vitals omnimux research; do
   grep -q 'location = /robots.txt' <<<"$blk" && grep -q 'Content-Signal: search=' <<<"$blk" \
     || { echo "$host.wwel.sh must serve its own robots.txt with a Content-Signal"; fail=1; }
 done
+for host in vitals omnimux research; do
+  blk=$(awk -v h="server_name $host.wwel.sh;" 'index($0,h){f=1} f{print} f&&/^  }$/{exit}' <<<"$ngx_conf")
+  grep -q 'location = /.well-known/security.txt' <<<"$blk" \
+    && grep -qF "Contact: mailto:hello@wwel.sh" <<<"$blk" \
+    && grep -qF "Canonical: https://$host.wwel.sh/.well-known/security.txt" <<<"$blk" \
+    && grep -qE 'Expires: 20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9:]+Z' <<<"$blk" \
+    || { echo "$host.wwel.sh must serve an RFC 9116 security.txt with Contact, Expires and Canonical"; fail=1; }
+done
 omx_robots=$(awk 'index($0,"server_name omnimux.wwel.sh;"){f=1} f&&/location = \/robots.txt/{g=1} g{print} g&&/^    }$/{exit}' <<<"$ngx_conf")
 grep -q 'Disallow: /\\n' <<<"$omx_robots" && grep -q 'search=no' <<<"$omx_robots" \
   || { echo "omnimux.wwel.sh must stay out of search"; fail=1; }
