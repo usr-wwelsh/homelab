@@ -1,0 +1,50 @@
+digraph G {
+  bgcolor="#16181d"; pad=0.35; rankdir=TB; splines=true; nodesep=0.3; ranksep=0.6; newrank=true; concentrate=false;
+  fontname="Helvetica";
+  node [shape=box style="filled" fontname="Helvetica" margin="0.28,0.16" penwidth=1.3];
+  edge [color="#9aa0aa" fontcolor="#9aa0aa" fontname="Helvetica" fontsize=17 arrowsize=0.7 penwidth=1.3];
+  labelloc=t;
+  U [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD><FONT COLOR="#e8e6e1" POINT-SIZE="24"><B>Internet</B></FONT></TD></TR><TR><TD><FONT COLOR="#9aa0aa" POINT-SIZE="17">public clients</FONT></TD></TR></TABLE>> fillcolor="#262a31" color="#9aa0aa"];
+  CF [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD><FONT COLOR="#e8e6e1" POINT-SIZE="24"><B>Cloudflare edge</B></FONT></TD></TR><TR><TD><FONT COLOR="#9aa0aa" POINT-SIZE="17">TLS · edge filtering</FONT></TD></TR><TR><TD><FONT COLOR="#9aa0aa" POINT-SIZE="17">IP Access Rules API</FONT></TD></TR></TABLE>> fillcolor="#262a31" color="#9aa0aa"];
+  DEV [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD><FONT COLOR="#e8e6e1" POINT-SIZE="24"><B>dev machine</B></FONT></TD></TR><TR><TD><FONT COLOR="#9aa0aa" POINT-SIZE="17">Tailscale subnet route</FONT></TD></TR><TR><TD><FONT COLOR="#9aa0aa" POINT-SIZE="17">sops secrets · tofu apply</FONT></TD></TR></TABLE>> fillcolor="#16181d" color="#b8bcc4"];
+  GH [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD><FONT COLOR="#e8e6e1" POINT-SIZE="24"><B>GitHub + ghcr.io</B></FONT></TD></TR><TR><TD><FONT COLOR="#9aa0aa" POINT-SIZE="17">signed config repo</FONT></TD></TR><TR><TD><FONT COLOR="#9aa0aa" POINT-SIZE="17">digest-pinned images</FONT></TD></TR></TABLE>> fillcolor="#16181d" color="#7da2ff" shape=cylinder];
+  subgraph cluster_pve { label=<<FONT COLOR="#9aa0aa" POINT-SIZE="19"><B>Proxmox host</B> · default-deny firewall on host, VMs and CTs · rules in OpenTofu</FONT>>; labeljust=l; style="dashed"; color="#4a4f58"; margin=12;
+    subgraph cluster_cfd { labelloc=b; label=<<FONT COLOR="#9aa0aa" POINT-SIZE="18"><B>cloudflared VM</B> · Fedora CoreOS · 1 GB · sshd masked</FONT>>; labeljust=l; style="filled"; fillcolor="#1b1e24"; color="#b8bcc4"; margin=12;
+  CFD [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD><FONT COLOR="#e8e6e1" POINT-SIZE="24"><B>cloudflared</B></FONT></TD></TR><TR><TD><FONT COLOR="#9aa0aa" POINT-SIZE="17">tunnel token as secret</FONT></TD></TR><TR><TD><FONT COLOR="#9aa0aa" POINT-SIZE="17">egress: Cloudflare edge only</FONT></TD></TR></TABLE>> fillcolor="#16181d" color="#b8bcc4"];
+    }
+    subgraph cluster_sites { label=<<FONT COLOR="#7da2ff" POINT-SIZE="18"><B>sites VM</B> · Fedora CoreOS · 6 GB · rootless podman quadlets · key-only SSH</FONT>>; labeljust=l; style="filled"; fillcolor="#7da2ff0d"; color="#7da2ff"; margin=14;
+  NG [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD><FONT COLOR="#e8e6e1" POINT-SIZE="24"><B>nginx</B></FONT></TD></TR><TR><TD><FONT COLOR="#9aa0aa" POINT-SIZE="17">CF-Connecting-IP real client</FONT></TD></TR><TR><TD><FONT COLOR="#9aa0aa" POINT-SIZE="17">limit_req · limit_conn</FONT></TD></TR><TR><TD><FONT COLOR="#9aa0aa" POINT-SIZE="17">444 on scanner paths</FONT></TD></TR></TABLE>> fillcolor="#2d323a" color="#9aa0aa"];
+  VS [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD><FONT COLOR="#e8e6e1" POINT-SIZE="24"><B>vitalSVG</B></FONT></TD></TR><TR><TD><FONT COLOR="#9aa0aa" POINT-SIZE="17">Go · scratch image</FONT></TD></TR></TABLE>> fillcolor="#16181d" color="#b8bcc4"];
+  RD [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD><FONT COLOR="#e8e6e1" POINT-SIZE="24"><B>Research Digest</B></FONT></TD></TR><TR><TD><FONT COLOR="#9aa0aa" POINT-SIZE="17">uv · timer-driven</FONT></TD></TR></TABLE>> fillcolor="#16181d" color="#b8bcc4"];
+  OM [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD><FONT COLOR="#e8e6e1" POINT-SIZE="24"><B>omniMux + Navidrome</B></FONT></TD></TR><TR><TD><FONT COLOR="#9aa0aa" POINT-SIZE="17">web · api · music</FONT></TD></TR></TABLE>> fillcolor="#16181d" color="#b8bcc4"];
+  MUS [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD><FONT COLOR="#e8e6e1" POINT-SIZE="24"><B>music disk</B></FONT></TD></TR><TR><TD><FONT COLOR="#9aa0aa" POINT-SIZE="17">own virtual disk</FONT></TD></TR><TR><TD><FONT COLOR="#9aa0aa" POINT-SIZE="17">prevent_destroy</FONT></TD></TR></TABLE>> fillcolor="#16181d" color="#7da2ff" shape=cylinder];
+  SYNC [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD><FONT COLOR="#e8e6e1" POINT-SIZE="24"><B>config sync timer</B></FONT></TD></TR><TR><TD><FONT COLOR="#9aa0aa" POINT-SIZE="17">verify SSH signature</FONT></TD></TR><TR><TD><FONT COLOR="#9aa0aa" POINT-SIZE="17">nginx -t · quadlet dryrun</FONT></TD></TR><TR><TD><FONT COLOR="#9aa0aa" POINT-SIZE="17">rollback to last good</FONT></TD></TR></TABLE>> fillcolor="#16181d" color="#b8bcc4"];
+  AUD [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD><FONT COLOR="#e8e6e1" POINT-SIZE="24"><B>auditd</B></FONT></TD></TR><TR><TD><FONT COLOR="#9aa0aa" POINT-SIZE="17">execve · /etc writes</FONT></TD></TR><TR><TD><FONT COLOR="#9aa0aa" POINT-SIZE="17">quadlet + Ignition paths</FONT></TD></TR></TABLE>> fillcolor="#20242b" color="#c4c8d0" peripheries=2];
+  VEC [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD><FONT COLOR="#e8e6e1" POINT-SIZE="24"><B>Vector</B></FONT></TD></TR><TR><TD><FONT COLOR="#9aa0aa" POINT-SIZE="17">journald · nginx JSON + GeoIP</FONT></TD></TR><TR><TD><FONT COLOR="#9aa0aa" POINT-SIZE="17">podman stats · host metrics</FONT></TD></TR></TABLE>> fillcolor="#20242b" color="#c4c8d0" peripheries=2];
+  OO [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD><FONT COLOR="#e8e6e1" POINT-SIZE="24"><B>OpenObserve</B></FONT></TD></TR><TR><TD><FONT COLOR="#9aa0aa" POINT-SIZE="17">14d retention · own disk</FONT></TD></TR><TR><TD><FONT COLOR="#9aa0aa" POINT-SIZE="17">dashboards + alerts</FONT></TD></TR></TABLE>> fillcolor="#20242b" color="#c4c8d0" peripheries=2];
+    }
+  IDS [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD><FONT COLOR="#e8e6e1" POINT-SIZE="24"><B>CT107</B></FONT></TD></TR><TR><TD><FONT COLOR="#9aa0aa" POINT-SIZE="17">Suricata + EveBox</FONT></TD></TR><TR><TD><FONT COLOR="#9aa0aa" POINT-SIZE="17">one-way audit push from Vector</FONT></TD></TR><TR><TD><FONT COLOR="#9aa0aa" POINT-SIZE="17">tamper-proof evidence</FONT></TD></TR></TABLE>> fillcolor="#20242b" color="#c4c8d0" peripheries=2];
+  API [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD><FONT COLOR="#e8e6e1" POINT-SIZE="24"><B>Proxmox API</B></FONT></TD></TR><TR><TD><FONT COLOR="#9aa0aa" POINT-SIZE="17">PVEAuditor token only</FONT></TD></TR><TR><TD><FONT COLOR="#9aa0aa" POINT-SIZE="17">port 8006</FONT></TD></TR></TABLE>> fillcolor="#16181d" color="#b8bcc4"];
+  }
+  U -> CF [label=<<TABLE BGCOLOR="#16181d" BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2"><TR><TD>443</TD></TR></TABLE>>];
+  CF -> CFD [label=<<TABLE BGCOLOR="#16181d" BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2"><TR><TD>7844 tunnel (outbound)</TD></TR></TABLE>> color="#7da2ff" penwidth=3];
+  CFD -> NG [label=<<TABLE BGCOLOR="#16181d" BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2"><TR><TD>8080</TD></TR></TABLE>> color="#7da2ff" penwidth=2.2];
+  NG -> VS; NG -> RD; NG -> OM;
+  OM -> MUS [style=dotted];
+  AUD -> VEC [color="#c4c8d0"]; VEC -> OO [label=<<TABLE BGCOLOR="#16181d" BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2"><TR><TD>localhost</TD></TR></TABLE>> color="#c4c8d0"];
+  NG -> VEC [color="#c4c8d0" style=dotted label=<<TABLE BGCOLOR="#16181d" BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2"><TR><TD>logs</TD></TR></TABLE>> constraint=false];
+  NG -> IDS [style=dashed color="#9aa0aa" label=<<TABLE BGCOLOR="#16181d" BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2"><TR><TD>tc mirror (plaintext hop)</TD></TR></TABLE>>];
+  VEC -> IDS [constraint=false];
+  VEC -> API [label=<<TABLE BGCOLOR="#16181d" BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2"><TR><TD>host metrics · 8006</TD></TR></TABLE>> constraint=false];
+  DEV -> NG [label=<<TABLE BGCOLOR="#16181d" BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2"><TR><TD>SSH 22 · key-only</TD></TR></TABLE>>];
+  DEV -> OO [label=<<TABLE BGCOLOR="#16181d" BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2"><TR><TD>UI 5080</TD></TR></TABLE>> constraint=false];
+  GH -> SYNC [label=<<TABLE BGCOLOR="#16181d" BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2"><TR><TD>signed sync · 443</TD></TR></TABLE>>];
+  CFD -> NG [style=invis];
+  LEG [shape=plain style="" label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="6"><TR>
+<TD><FONT COLOR="#7da2ff" POINT-SIZE="18">━ public request path</FONT></TD>
+<TD><FONT COLOR="#c4c8d0" POINT-SIZE="18">▣ double border: observability / evidence</FONT></TD>
+<TD><FONT COLOR="#9aa0aa" POINT-SIZE="18">┅ passive tc mirror</FONT></TD>
+<TD><FONT COLOR="#9aa0aa" POINT-SIZE="18">━ allowed flow</FONT></TD>
+<TD><FONT COLOR="#9aa0aa" POINT-SIZE="18">everything not drawn is denied</FONT></TD></TR></TABLE>>];
+  MUS -> LEG [style=invis]; IDS -> LEG [style=invis];
+}
