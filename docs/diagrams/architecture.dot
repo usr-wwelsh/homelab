@@ -9,7 +9,7 @@ digraph G {
   DEV [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD><FONT COLOR="#e8e6e1" POINT-SIZE="24"><B>dev machine</B></FONT></TD></TR><TR><TD><FONT COLOR="#9aa0aa" POINT-SIZE="17">Tailscale subnet route</FONT></TD></TR><TR><TD><FONT COLOR="#9aa0aa" POINT-SIZE="17">sops secrets · tofu apply</FONT></TD></TR></TABLE>> fillcolor="#16181d" color="#b8bcc4"];
   GH [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD><FONT COLOR="#e8e6e1" POINT-SIZE="24"><B>GitHub + ghcr.io</B></FONT></TD></TR><TR><TD><FONT COLOR="#9aa0aa" POINT-SIZE="17">signed config repo</FONT></TD></TR><TR><TD><FONT COLOR="#9aa0aa" POINT-SIZE="17">digest-pinned images</FONT></TD></TR></TABLE>> fillcolor="#16181d" color="#7da2ff" shape=cylinder];
   subgraph cluster_pve { label=<<FONT COLOR="#e8e6e1" POINT-SIZE="19"><B>Proxmox host</B> · default-deny firewall on host, VMs and CTs · rules in OpenTofu</FONT>>; labeljust=l; style="filled"; fillcolor="#23272f"; color="#7a8190"; penwidth=1.8; margin=12;
-    subgraph cluster_cfd { labelloc=b; label=<<FONT COLOR="#9aa0aa" POINT-SIZE="18"><B>cloudflared VM</B> · Fedora CoreOS · 1 GB · sshd masked</FONT>>; labeljust=l; style="filled"; fillcolor="#2d323b"; color="#b8bcc4"; margin=12;
+    subgraph cluster_cfd { labelloc=b; label=<<FONT COLOR="#ff6b6b" POINT-SIZE="18"><B>cloudflared VM</B> · Fedora CoreOS · 1 GB · sshd masked</FONT>>; labeljust=l; style="filled"; fillcolor="#3a1d22"; color="#ff6b6b"; margin=12;
   CFD [label=<<TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="1"><TR><TD><FONT COLOR="#e8e6e1" POINT-SIZE="24"><B>cloudflared</B></FONT></TD></TR><TR><TD><FONT COLOR="#9aa0aa" POINT-SIZE="17">tunnel token as secret</FONT></TD></TR><TR><TD><FONT COLOR="#9aa0aa" POINT-SIZE="17">egress: Cloudflare edge only</FONT></TD></TR></TABLE>> fillcolor="#16181d" color="#b8bcc4"];
     }
     subgraph cluster_sites { label=<<FONT COLOR="#7da2ff" POINT-SIZE="18"><B>sites VM</B> · Fedora CoreOS · 6 GB · rootless podman quadlets · key-only SSH</FONT>>; labeljust=l; style="filled"; fillcolor="#1d2740"; color="#7da2ff"; margin=14;
@@ -36,7 +36,7 @@ digraph G {
   NG -> IDS [style=dashed color="#9aa0aa" label=<<TABLE BGCOLOR="#16181d" BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2"><TR><TD>tc mirror (plaintext hop)</TD></TR></TABLE>>];
   VEC -> IDS [constraint=false];
   VEC -> API [label=<<TABLE BGCOLOR="#16181d" BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2"><TR><TD>host metrics · 8006</TD></TR></TABLE>> constraint=false];
-  DEV -> NG [lhead=cluster_sites taillabel=<<TABLE BGCOLOR="#16181d" BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2"><TR><TD>SSH 22 · key-only</TD></TR></TABLE>> labeldistance=9 labelangle=-8];
+  DEV -> NG [tailport=s lhead=cluster_sites taillabel=<<TABLE BGCOLOR="#16181d" BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2"><TR><TD>SSH 22 · key-only</TD></TR></TABLE>> labeldistance=9 labelangle=-8];
   DEV -> OO [label=<<TABLE BGCOLOR="#16181d" BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2"><TR><TD>UI 5080</TD></TR></TABLE>> constraint=false];
   GH -> SYNC [label=<<TABLE BGCOLOR="#16181d" BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2"><TR><TD>signed sync · 443</TD></TR></TABLE>>];
   CFD -> NG [style=invis];

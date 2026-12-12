@@ -17,9 +17,9 @@
 </g>
 <g id="clust2" class="cluster">
 <title>cluster_cfd</title>
-<polygon fill="#2d323b" stroke="#b8bcc4" stroke-width="1.8" points="282.16,-729.24 282.16,-882.53 801.16,-882.53 801.16,-729.24 282.16,-729.24"/>
-<text xml:space="preserve" text-anchor="start" x="290.16" y="-738.89" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="18.00" fill="#9aa0aa">cloudflared VM</text>
-<text xml:space="preserve" text-anchor="start" x="441.66" y="-738.89" font-family="Helvetica,sans-Serif" font-size="18.00" fill="#9aa0aa"> · Fedora CoreOS · 1 GB · sshd masked</text>
+<polygon fill="#3a1d22" stroke="#ff6b6b" stroke-width="1.8" points="282.16,-729.24 282.16,-882.53 801.16,-882.53 801.16,-729.24 282.16,-729.24"/>
+<text xml:space="preserve" text-anchor="start" x="290.16" y="-738.89" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="18.00" fill="#ff6b6b">cloudflared VM</text>
+<text xml:space="preserve" text-anchor="start" x="441.66" y="-738.89" font-family="Helvetica,sans-Serif" font-size="18.00" fill="#ff6b6b"> · Fedora CoreOS · 1 GB · sshd masked</text>
 </g>
 <g id="clust3" class="cluster">
 <title>cluster_sites</title>
@@ -85,11 +85,11 @@
 </g>
 <!-- DEV&#45;&gt;NG -->
 <g id="edge14" class="edge">
-<title>DEV&#45;&gt;NG</title>
-<path fill="none" stroke="#9aa0aa" stroke-width="1.3" d="M2058.28,-794.06C1968.32,-775.55 1840.25,-749.19 1709.76,-722.34"/>
-<polygon fill="#9aa0aa" stroke="#9aa0aa" stroke-width="1.3" points="1710.44,-719.97 1703.09,-720.96 1709.45,-724.77 1710.44,-719.97"/>
-<polygon fill="#16181d" stroke="none" points="1892.96,-775.86 1892.96,-800.86 2043.96,-800.86 2043.96,-775.86 1892.96,-775.86"/>
-<text xml:space="preserve" text-anchor="start" x="1894.96" y="-782.36" font-family="Helvetica,sans-Serif" font-size="17.00" fill="#9aa0aa">SSH 22 · key&#45;only</text>
+<title>DEV:s&#45;&gt;NG</title>
+<path fill="none" stroke="#9aa0aa" stroke-width="1.3" d="M2183.16,-769.99C2183.16,-715.75 1950.57,-677.54 1709.73,-652.51"/>
+<polygon fill="#9aa0aa" stroke="#9aa0aa" stroke-width="1.3" points="1710.33,-650.11 1703.11,-651.83 1709.83,-654.99 1710.33,-650.11"/>
+<polygon fill="#16181d" stroke="none" points="2047.59,-690.47 2047.59,-715.47 2198.59,-715.47 2198.59,-690.47 2047.59,-690.47"/>
+<text xml:space="preserve" text-anchor="start" x="2049.59" y="-696.97" font-family="Helvetica,sans-Serif" font-size="17.00" fill="#9aa0aa">SSH 22 · key&#45;only</text>
 </g>
 <!-- OO -->
 <g id="node14" class="node">
