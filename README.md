@@ -4,8 +4,6 @@
 [![CI](https://github.com/usr-wwelsh/homelab/actions/workflows/ci.yml/badge.svg?style=flat-square)](https://github.com/usr-wwelsh/homelab/actions/workflows/ci.yml)
 [![wall of shame](https://img.shields.io/endpoint?url=https%3A%2F%2Fvitals.wwel.sh%2Fshame.json&style=flat-square)](https://vitals.wwel.sh/shame)
 
-[![homelab status](https://vitals.wwel.sh/badge/master.svg)](https://github.com/usr-wwelsh/vitalSVG)
-
 Hardened, declarative hosting for public sites on a Proxmox homelab. Internet-facing workloads run in their own Fedora CoreOS VMs instead of sharing the host kernel through LXCs. Everything is code: OpenTofu provisions, Butane/Ignition configures, rootless podman quadlets run the services. Currently serving [vitalSVG](https://vitals.wwel.sh), [Research Digest](https://research.wwel.sh) and [omniMux](https://omnimux.wwel.sh).
 
 ## How it works
@@ -47,6 +45,10 @@ CI runs `scripts/check.sh` on every push, plus grype image scans and an SBOM for
 - Secrets hygiene: sops-only ciphertext, no tokens or private addresses in committed config
 - Config sync behavior against real SSH signatures: unsigned, forged, replayed, invalid or unhealthy commits are refused or rolled back
 - Actions pinned to commit SHAs, and `tofu fmt`, `validate` and `test`
+
+## Status
+
+[![homelab status](https://vitals.wwel.sh/badge/master.svg)](https://github.com/usr-wwelsh/vitalSVG)
 
 ## License
 
