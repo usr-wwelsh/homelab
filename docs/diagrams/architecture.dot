@@ -1,5 +1,5 @@
 digraph G {
-  bgcolor="#16181d"; pad=0.35; rankdir=TB; splines=true; nodesep=0.3; ranksep=0.6; newrank=true; concentrate=false;
+  bgcolor="#16181d"; pad=0.35; rankdir=TB; splines=true; nodesep=0.3; ranksep=0.6; newrank=true; compound=true; concentrate=false;
   fontname="Helvetica";
   node [shape=box style="filled" fontname="Helvetica" margin="0.28,0.16" penwidth=1.3];
   edge [color="#9aa0aa" fontcolor="#9aa0aa" fontname="Helvetica" fontsize=17 arrowsize=0.7 penwidth=1.3];
@@ -36,7 +36,7 @@ digraph G {
   NG -> IDS [style=dashed color="#9aa0aa" label=<<TABLE BGCOLOR="#16181d" BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2"><TR><TD>tc mirror (plaintext hop)</TD></TR></TABLE>>];
   VEC -> IDS [constraint=false];
   VEC -> API [label=<<TABLE BGCOLOR="#16181d" BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2"><TR><TD>host metrics · 8006</TD></TR></TABLE>> constraint=false];
-  DEV -> NG [label=<<TABLE BGCOLOR="#16181d" BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2"><TR><TD>SSH 22 · key-only</TD></TR></TABLE>>];
+  DEV -> NG [lhead=cluster_sites taillabel=<<TABLE BGCOLOR="#16181d" BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2"><TR><TD>SSH 22 · key-only</TD></TR></TABLE>> labeldistance=9 labelangle=-8];
   DEV -> OO [label=<<TABLE BGCOLOR="#16181d" BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2"><TR><TD>UI 5080</TD></TR></TABLE>> constraint=false];
   GH -> SYNC [label=<<TABLE BGCOLOR="#16181d" BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="2"><TR><TD>signed sync · 443</TD></TR></TABLE>>];
   CFD -> NG [style=invis];

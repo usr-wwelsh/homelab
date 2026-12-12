@@ -86,10 +86,10 @@
 <!-- DEV&#45;&gt;NG -->
 <g id="edge14" class="edge">
 <title>DEV&#45;&gt;NG</title>
-<path fill="none" stroke="#9aa0aa" stroke-width="1.3" d="M2058.28,-794.06C1873.24,-755.98 1526.96,-684.72 1330.02,-644.19"/>
-<polygon fill="#9aa0aa" stroke="#9aa0aa" stroke-width="1.3" points="1330.61,-641.81 1323.26,-642.8 1329.62,-646.61 1330.61,-641.81"/>
-<polygon fill="#16181d" stroke="none" points="1683.16,-696.24 1683.16,-721.24 1834.16,-721.24 1834.16,-696.24 1683.16,-696.24"/>
-<text xml:space="preserve" text-anchor="start" x="1685.16" y="-702.74" font-family="Helvetica,sans-Serif" font-size="17.00" fill="#9aa0aa">SSH 22 · key&#45;only</text>
+<path fill="none" stroke="#9aa0aa" stroke-width="1.3" d="M2058.28,-794.06C1968.32,-775.55 1840.25,-749.19 1709.76,-722.34"/>
+<polygon fill="#9aa0aa" stroke="#9aa0aa" stroke-width="1.3" points="1710.44,-719.97 1703.09,-720.96 1709.45,-724.77 1710.44,-719.97"/>
+<polygon fill="#16181d" stroke="none" points="1892.96,-775.86 1892.96,-800.86 2043.96,-800.86 2043.96,-775.86 1892.96,-775.86"/>
+<text xml:space="preserve" text-anchor="start" x="1894.96" y="-782.36" font-family="Helvetica,sans-Serif" font-size="17.00" fill="#9aa0aa">SSH 22 · key&#45;only</text>
 </g>
 <!-- OO -->
 <g id="node14" class="node">
@@ -137,10 +137,10 @@
 <!-- CFD&#45;&gt;NG -->
 <g id="edge3" class="edge">
 <title>CFD&#45;&gt;NG</title>
-<path fill="none" stroke="#7da2ff" stroke-width="2.2" d="M691.61,-770.41C717.59,-744.52 752.43,-714.47 789.16,-696.24 865.38,-658.39 958.25,-637.93 1034.67,-626.89"/>
-<polygon fill="#7da2ff" stroke="#7da2ff" stroke-width="2.2" points="1034.97,-629.32 1041.56,-625.92 1034.29,-624.47 1034.97,-629.32"/>
-<polygon fill="#16181d" stroke="none" points="789.16,-696.24 789.16,-721.24 835.16,-721.24 835.16,-696.24 789.16,-696.24"/>
-<text xml:space="preserve" text-anchor="start" x="791.16" y="-702.74" font-family="Helvetica,sans-Serif" font-size="17.00" fill="#9aa0aa">8080</text>
+<path fill="none" stroke="#7da2ff" stroke-width="2.2" d="M691.99,-770.42C718.17,-744.54 753.26,-714.49 790.16,-696.24 866.1,-658.67 958.52,-638.23 1034.65,-627.12"/>
+<polygon fill="#7da2ff" stroke="#7da2ff" stroke-width="2.2" points="1034.92,-629.56 1041.51,-626.15 1034.23,-624.71 1034.92,-629.56"/>
+<polygon fill="#16181d" stroke="none" points="790.16,-696.24 790.16,-721.24 836.16,-721.24 836.16,-696.24 790.16,-696.24"/>
+<text xml:space="preserve" text-anchor="start" x="792.16" y="-702.74" font-family="Helvetica,sans-Serif" font-size="17.00" fill="#9aa0aa">8080</text>
 </g>
 <!-- CFD&#45;&gt;NG -->
 <!-- VS -->
@@ -194,10 +194,10 @@
 <!-- NG&#45;&gt;VEC -->
 <g id="edge10" class="edge">
 <title>NG&#45;&gt;VEC</title>
-<path fill="none" stroke="#c4c8d0" stroke-width="1.3" stroke-dasharray="1,5" d="M1044.76,-625.76C999.24,-637.01 953.18,-657.9 925.16,-696.24 858.62,-787.3 979.1,-885.52 1077.63,-945.84"/>
-<polygon fill="#c4c8d0" stroke="#c4c8d0" stroke-width="1.3" points="1076.34,-947.92 1083.59,-949.46 1078.88,-943.73 1076.34,-947.92"/>
-<polygon fill="#16181d" stroke="none" points="985.56,-808.26 985.56,-833.26 1024.06,-833.26 1024.06,-808.26 985.56,-808.26"/>
-<text xml:space="preserve" text-anchor="start" x="987.56" y="-814.76" font-family="Helvetica,sans-Serif" font-size="17.00" fill="#9aa0aa">logs</text>
+<path fill="none" stroke="#c4c8d0" stroke-width="1.3" stroke-dasharray="1,5" d="M1044.95,-625.98C999.72,-637.25 953.99,-658.11 926.16,-696.24 859.77,-787.19 979.82,-885.44 1078,-945.79"/>
+<polygon fill="#c4c8d0" stroke="#c4c8d0" stroke-width="1.3" points="1076.69,-947.87 1083.95,-949.41 1079.24,-943.68 1076.69,-947.87"/>
+<polygon fill="#16181d" stroke="none" points="986.26,-808.26 986.26,-833.26 1024.76,-833.26 1024.76,-808.26 986.26,-808.26"/>
+<text xml:space="preserve" text-anchor="start" x="988.26" y="-814.76" font-family="Helvetica,sans-Serif" font-size="17.00" fill="#9aa0aa">logs</text>
 </g>
 <!-- IDS -->
 <g id="node15" class="node">
