@@ -19,28 +19,13 @@ Hardened, declarative hosting for public sites on a Proxmox homelab. Internet-fa
 - **Observability:** Vector ships journald, nginx, auditd and Proxmox host metrics into OpenObserve (14 days, own disk). Suricata on a separate container watches a mirror of the plaintext hop.
 - **Hostile traffic:** nginx drops scanner probes with `444` and logs country and a scanner flag.
 
-## Traffic path
+## Architecture
 
-```mermaid
-flowchart TD
-  U([Internet]) -->|443| CF[Cloudflare edge]
-  CF ==>|7844 tunnel| CFD
-  subgraph PVE[Proxmox host, default-deny firewall on host, VMs and CTs]
-    CFD["cloudflared VM<br/>no sshd"] -->|8080| NG
-    subgraph SITES[sites VM]
-      NG[nginx] --> APP[rootless podman containers]
-      VEC["Vector<br/>journald, nginx, auditd, host metrics"] --> OO[("OpenObserve<br/>14d retention, own disk")]
-    end
-    NG -. tc mirror .-> IDS["CT107<br/>Suricata"]
-    VEC -->|8006, PVEAuditor token| API[Proxmox API]
-  end
-  DEV[dev machine] -->|Tailscale, key-only SSH| SITES
-  DEV -->|5080 UI, dev machine only| OO
-  DEV -->|tofu + sops deploy| PVE
-  GH[(GitHub + ghcr.io)] -->|signed config sync, stable and digest-pinned images| SITES
-  classDef edge fill:#1a1a1a,color:#fff,stroke:#888
-  class CF,U edge
-```
+![Architecture: traffic path, trust zones and observability](https://raw.githubusercontent.com/usr-wwelsh/homelab/main/docs/diagrams/architecture.svg)
+
+## Delivery
+
+![Delivery: app release, signed config sync and VM lifecycle](https://raw.githubusercontent.com/usr-wwelsh/homelab/main/docs/diagrams/deploy.svg)
 
 ## Layout
 
