@@ -11,19 +11,19 @@
 <polygon fill="#16181d" stroke="none" points="-25.2,25.2 -25.2,-1376.72 2348.52,-1376.72 2348.52,25.2 -25.2,25.2"/>
 <g id="clust1" class="cluster">
 <title>cluster_pve</title>
-<polygon fill="#16181d" stroke="#4a4f58" stroke-dasharray="5,2" points="270.16,-68.75 270.16,-1343.52 2047.16,-1343.52 2047.16,-68.75 270.16,-68.75"/>
-<text xml:space="preserve" text-anchor="start" x="278.16" y="-1322.47" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="19.00" fill="#9aa0aa">Proxmox host</text>
-<text xml:space="preserve" text-anchor="start" x="423.66" y="-1322.47" font-family="Helvetica,sans-Serif" font-size="19.00" fill="#9aa0aa"> · default&#45;deny firewall on host, VMs and CTs · rules in OpenTofu</text>
+<polygon fill="#23272f" stroke="#7a8190" stroke-width="1.8" points="270.16,-68.75 270.16,-1343.52 2047.16,-1343.52 2047.16,-68.75 270.16,-68.75"/>
+<text xml:space="preserve" text-anchor="start" x="278.16" y="-1322.47" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="19.00" fill="#e8e6e1">Proxmox host</text>
+<text xml:space="preserve" text-anchor="start" x="423.66" y="-1322.47" font-family="Helvetica,sans-Serif" font-size="19.00" fill="#e8e6e1"> · default&#45;deny firewall on host, VMs and CTs · rules in OpenTofu</text>
 </g>
 <g id="clust2" class="cluster">
 <title>cluster_cfd</title>
-<polygon fill="#1b1e24" stroke="#b8bcc4" points="282.16,-729.24 282.16,-882.53 801.16,-882.53 801.16,-729.24 282.16,-729.24"/>
+<polygon fill="#2d323b" stroke="#b8bcc4" stroke-width="1.8" points="282.16,-729.24 282.16,-882.53 801.16,-882.53 801.16,-729.24 282.16,-729.24"/>
 <text xml:space="preserve" text-anchor="start" x="290.16" y="-738.89" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="18.00" fill="#9aa0aa">cloudflared VM</text>
 <text xml:space="preserve" text-anchor="start" x="441.66" y="-738.89" font-family="Helvetica,sans-Serif" font-size="18.00" fill="#9aa0aa"> · Fedora CoreOS · 1 GB · sshd masked</text>
 </g>
 <g id="clust3" class="cluster">
 <title>cluster_sites</title>
-<polygon fill="#7da2ff" fill-opacity="0.050980" stroke="#7da2ff" points="813.16,-80.75 813.16,-1301.02 1701.16,-1301.02 1701.16,-80.75 813.16,-80.75"/>
+<polygon fill="#1d2740" stroke="#7da2ff" stroke-width="1.8" points="813.16,-80.75 813.16,-1301.02 1701.16,-1301.02 1701.16,-80.75 813.16,-80.75"/>
 <text xml:space="preserve" text-anchor="start" x="821.16" y="-1280.92" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="18.00" fill="#7da2ff">sites VM</text>
 <text xml:space="preserve" text-anchor="start" x="906.66" y="-1280.92" font-family="Helvetica,sans-Serif" font-size="18.00" fill="#7da2ff"> · Fedora CoreOS · 6 GB · rootless podman quadlets · key&#45;only SSH</text>
 </g>
