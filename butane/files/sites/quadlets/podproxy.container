@@ -2,7 +2,7 @@
 Description=Read-only podman API proxy for vitalSVG
 
 [Container]
-Image=ghcr.io/usr-wwelsh/sites-nginx@sha256:bf160a4e97e4c500868909562055d67f9092175b0e0ed7712a2ce798a4a709bc
+Image=ghcr.io/usr-wwelsh/sites-nginx@sha256:79557d3a8824129b7f8aec17de220cccc860518ae7d195fbf62f7e930e08496e
 Pod=sites.pod
 ContainerName=podproxy
 User=0
