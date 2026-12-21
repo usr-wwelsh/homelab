@@ -2,7 +2,7 @@
 Description=Navidrome
 
 [Container]
-Image=ghcr.io/usr-wwelsh/sites-navidrome@sha256:45a2bc8d7cfc3afd25f3cec57dfcd3cea363a16bac1ff09eb22ff0e0f646ff4b
+Image=ghcr.io/usr-wwelsh/sites-navidrome@sha256:31a6e8d46d6b7d521a88c16554cee9a96bbb9b6143319679383a0eaa7209ee10
 Pod=sites.pod
 ContainerName=navidrome
 Volume=/var/mnt/music/music:/music:ro,z

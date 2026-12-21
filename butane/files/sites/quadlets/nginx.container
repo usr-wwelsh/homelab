@@ -2,7 +2,7 @@
 Description=nginx front for public sites
 
 [Container]
-Image=ghcr.io/usr-wwelsh/sites-nginx@sha256:79557d3a8824129b7f8aec17de220cccc860518ae7d195fbf62f7e930e08496e
+Image=ghcr.io/usr-wwelsh/sites-nginx@sha256:1342db390554fc2d5bafa4dd628e360a95d013ab2f3fedfba3c4f1cdaa220fd9
 Pod=sites.pod
 ContainerName=nginx
 Volume=/var/home/web/nginx/nginx.conf:/etc/nginx/nginx.conf:ro,Z
