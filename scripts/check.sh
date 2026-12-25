@@ -172,6 +172,18 @@ file_body "$sites" /var/home/web/nginx/nginx.conf | grep -qE 'proxy_pass http://
 file_body "$sites" /var/home/web/nginx/nginx.conf | grep -q 'server_name research.wwel.sh;' \
   || { echo "nginx must serve research.wwel.sh"; fail=1; }
 
+pq=$(file_body "$sites" /etc/containers/systemd/users/1001/portfolio.container 2>/dev/null || true)
+grep -qx 'Image=ghcr.io/usr-wwelsh/portfolio:stable' <<<"$pq" \
+  || { echo "portfolio must follow the stable tag"; fail=1; }
+for k in Pod=sites.pod AutoUpdate=registry ReadOnly=true DropCapability=ALL NoNewPrivileges=true Tmpfs=/tmp; do
+  grep -qxF "$k" <<<"$pq" || { echo "portfolio.container must set $k"; fail=1; }
+done
+pf=$(file_body "$sites" /var/home/web/nginx/nginx.conf | awk '/server_name wwel.sh www.wwel.sh;/{f=1} f{print} f&&/^  }$/{exit}')
+for k in 'proxy_pass http://127.0.0.1:9102;' 'proxy_set_header X-Real-IP $remote_addr;' 'proxy_http_version 1.1;' 'limit_req zone=' 'if ($scanner) {' 'if ($request_method !~ ^(GET|HEAD)$) {'; do
+  grep -qF "$k" <<<"$pf" || { echo "wwel.sh server block missing: $k"; fail=1; }
+done
+grep -q 'add_header' <<<"$pf" && { echo "wwel.sh security headers come from the portfolio container, adding them at the edge would duplicate them"; fail=1; }
+
 jq -e '.storage.files[] | select(.path == "/usr/local/bin/homelab-sync" and .mode == 493)' <<<"$sites" >/dev/null \
   || { echo "sites VM must ship an executable homelab-sync"; fail=1; }
 file_body "$sites" /etc/homelab-sync/allowed_signers | grep -qE '^[^ ]+ namespaces="git" ssh-ed25519 [A-Za-z0-9+/]+$' \
@@ -227,7 +239,7 @@ for k in Volume=podproxy-run:/run/proxy:ro Environment=VITALSVG_DOCKER_ENABLED=t
   grep -qxF "$k" <<<"$vsq" || { echo "vitalsvg.container must set $k"; fail=1; }
 done
 grep -q 'podman.sock:' <<<"$vsq" && { echo "vitalsvg must never mount the real podman socket, only the proxy's"; fail=1; }
-for q in nginx vitalsvg research-digest navidrome omnimux-api omnimux-web openobserve vector podproxy; do
+for q in nginx vitalsvg research-digest navidrome omnimux-api omnimux-web openobserve vector podproxy portfolio; do
   grep -qx "ContainerName=$q" <<<"$(file_body "$sites" /etc/containers/systemd/users/1001/$q.container)" \
     || { echo "$q.container must set ContainerName=$q so badges read /badge/podman/$q"; fail=1; }
 done

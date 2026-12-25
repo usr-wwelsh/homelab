@@ -161,6 +161,9 @@ storage:
     - path: /etc/containers/systemd/users/1001/research-digest.container
       contents:
         local: files/sites/quadlets/research-digest.container
+    - path: /etc/containers/systemd/users/1001/portfolio.container
+      contents:
+        local: files/sites/quadlets/portfolio.container
     - path: /etc/containers/systemd/users/1001/navidrome.container
       contents:
         local: files/sites/quadlets/navidrome.container
