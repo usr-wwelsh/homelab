@@ -9,7 +9,7 @@ case ${1:-} in
   *[!0-9]*) usage ;;
   *) top=$1 ;;
 esac
-hosts=${SHAME_HOSTS:-vitals.wwel.sh research.wwel.sh omnimux.wwel.sh}
+hosts=${SHAME_HOSTS:-wwel.sh www.wwel.sh gallery.wwel.sh git.wwel.sh vitals.wwel.sh research.wwel.sh omnimux.wwel.sh}
 
 now=${SHAME_NOW:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}
 

@@ -70,4 +70,11 @@ trap 'rm -rf "$pub"' EXIT
 [ "$(stat -c %a "$pub/shame.md")" = 644 ] || { echo "shame: published files must be world-readable for nginx"; fail=1; }
 "$script" --publish "$pub/missing" <<<"$fixture" 2>/dev/null && { echo "shame: publish into a missing dir must fail"; fail=1; }
 
+served=$(sed -nE 's/^\s*server_name ([^_;][^;]*);/\1/p' butane/files/sites/nginx.conf | tr ' ' '\n' | sort)
+counted=$(for h in $served; do log 192.0.2.1 "$h" /x 444 US; done | "$script")
+[ -n "$served" ] || { echo "shame: no server names found in nginx.conf"; fail=1; }
+for h in $served; do
+  grep -qF -- "| $h | 1 |" <<<"$counted" || { echo "shame: served site $h must be counted by name"; fail=1; }
+done
+
 exit $fail
