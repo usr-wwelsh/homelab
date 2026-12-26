@@ -4,7 +4,7 @@
 [![CI](https://github.com/usr-wwelsh/homelab/actions/workflows/ci.yml/badge.svg?style=flat-square)](https://github.com/usr-wwelsh/homelab/actions/workflows/ci.yml)
 [![wall of shame](https://img.shields.io/endpoint?url=https%3A%2F%2Fvitals.wwel.sh%2Fshame.json&style=flat-square)](https://vitals.wwel.sh/shame)
 
-Hardened, declarative hosting for public sites on a Proxmox homelab. Internet-facing workloads run in their own Fedora CoreOS VMs instead of sharing the host kernel through LXCs. Everything is code: OpenTofu provisions, Butane/Ignition configures, rootless podman quadlets run the services. Currently serving [wwel.sh](https://wwel.sh), [vitalSVG](https://vitals.wwel.sh), [Research Digest](https://research.wwel.sh) and [omniMux](https://omnimux.wwel.sh).
+Hardened, declarative hosting for public sites on a Proxmox homelab. Internet-facing workloads run in their own Fedora CoreOS VMs instead of sharing the host kernel through LXCs. Everything is code: OpenTofu provisions, Butane/Ignition configures, rootless podman quadlets run the services. Currently serving [wwel.sh](https://wwel.sh), [Git Gallery](https://gallery.wwel.sh), [vitalSVG](https://vitals.wwel.sh), [Research Digest](https://research.wwel.sh) and [omniMux](https://omnimux.wwel.sh).
 
 ## How it works
 

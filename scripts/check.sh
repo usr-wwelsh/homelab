@@ -184,6 +184,22 @@ for k in 'proxy_pass http://127.0.0.1:9102;' 'proxy_set_header X-Real-IP $remote
 done
 grep -q 'add_header' <<<"$pf" && { echo "wwel.sh security headers come from the portfolio container, adding them at the edge would duplicate them"; fail=1; }
 
+gq=$(file_body "$sites" /etc/containers/systemd/users/1001/git-gallery.container 2>/dev/null || true)
+grep -qx 'Image=ghcr.io/usr-wwelsh/git-gallery:stable' <<<"$gq" \
+  || { echo "git-gallery must follow the stable tag"; fail=1; }
+for k in Pod=sites.pod AutoUpdate=registry ReadOnly=true DropCapability=ALL NoNewPrivileges=true Tmpfs=/tmp; do
+  grep -qxF "$k" <<<"$gq" || { echo "git-gallery.container must set $k"; fail=1; }
+done
+gl=$(awk '/server_name gallery.wwel.sh;/{f=1} f{print} f&&/^  }$/{exit}' <<<"$ngx_conf")
+for k in 'proxy_pass http://127.0.0.1:9103;' 'proxy_set_header X-Real-IP $remote_addr;' 'limit_req zone=' 'if ($scanner) {' 'if ($request_method !~ ^(GET|HEAD)$) {'; do
+  grep -qF "$k" <<<"$gl" || { echo "gallery.wwel.sh server block missing: $k"; fail=1; }
+done
+gr=$(awk '/server_name git.wwel.sh;/{f=1} f{print} f&&/^  }$/{exit}' <<<"$ngx_conf")
+for k in 'return 302 https://github.com/usr-wwelsh$request_uri;' 'limit_req zone=' 'location = /robots.txt'; do
+  grep -qF "$k" <<<"$gr" || { echo "git.wwel.sh server block missing: $k"; fail=1; }
+done
+grep -qF '$scanner' <<<"$gr" && { echo "git.wwel.sh must not drop scanner matches, clone URLs contain .git"; fail=1; }
+
 jq -e '.storage.files[] | select(.path == "/usr/local/bin/homelab-sync" and .mode == 493)' <<<"$sites" >/dev/null \
   || { echo "sites VM must ship an executable homelab-sync"; fail=1; }
 file_body "$sites" /etc/homelab-sync/allowed_signers | grep -qE '^[^ ]+ namespaces="git" ssh-ed25519 [A-Za-z0-9+/]+$' \

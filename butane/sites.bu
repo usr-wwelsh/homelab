@@ -164,6 +164,9 @@ storage:
     - path: /etc/containers/systemd/users/1001/portfolio.container
       contents:
         local: files/sites/quadlets/portfolio.container
+    - path: /etc/containers/systemd/users/1001/git-gallery.container
+      contents:
+        local: files/sites/quadlets/git-gallery.container
     - path: /etc/containers/systemd/users/1001/navidrome.container
       contents:
         local: files/sites/quadlets/navidrome.container
