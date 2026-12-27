@@ -56,13 +56,17 @@ scanner_re=$(sed -n 's/^    ~\*(\(.*\)) 1;$/\1/p' <<<"$ngx_conf")
 python3 - "$scanner_re" <<'PY' || fail=1
 import re, sys
 rx = re.compile(sys.argv[1], re.I)
-drop = ["/index.php", "/wp-content/x.php", "/a/b.PHP", "/shell.asp", "/x.aspx", "/x.jsp", "/x.cgi", "/wp-includes/js/x.js", "/phpinfo", "/_profiler/phpinfo", "/.env", "/.git/config", "/actuator/env", "/actuator/configprops", "/firebase-adminsdk.json", "/webroot/index.php/_environment", "/.kube/config", "/.docker/config.json", "/.netrc", "/.aws/credentials", "/.aws/credentials.bak", "/s3-credentials.bak", "/slaabid.sql", "/info.php.bak", "/a.old", "/x.swp"]
-keep = ["/", "/robots.txt", "/_app/immutable/entry/start.js", "/api/library/stream/abc", "/api/resources", "/badge/master.svg", "/app/digest.html", "/.well-known/security.txt", "/icons/icon.svg", "/api/library/old-songs", "/app/backup-guide.html"]
+drop = ["/index.php", "/wp-content/x.php", "/a/b.PHP", "/shell.asp", "/x.aspx", "/x.jsp", "/x.cgi", "/wp-includes/js/x.js", "/phpinfo", "/_profiler/phpinfo", "/.env", "/.git/config", "/actuator/env", "/actuator/configprops", "/firebase-adminsdk.json", "/webroot/index.php/_environment", "/.kube/config", "/.docker/config.json", "/.netrc", "/.aws/credentials", "/.aws/credentials.bak", "/s3-credentials.bak", "/slaabid.sql", "/info.php.bak", "/a.old", "/x.swp", "/.ssh/id_rsa", "/.ssh/config", "/.npmrc", "/.composer/auth.json", "/.svn/wc.db", "/.hg/requires"]
+keep = ["/", "/robots.txt", "/_app/immutable/entry/start.js", "/api/library/stream/abc", "/api/resources", "/badge/master.svg", "/app/digest.html", "/.well-known/security.txt", "/icons/icon.svg", "/api/library/old-songs", "/app/backup-guide.html", "/.vite/manifest.json"]
 bad = [u for u in drop if not rx.search(u)] + [u for u in keep if rx.search(u)]
 if bad:
     print("scanner map mismatch:", ", ".join(bad))
     sys.exit(1)
 PY
+grep -qxF '  limit_conn_status 429;' <<<"$ngx_conf" \
+  || { echo "nginx must answer a connection limit with 429, the default 503 reads as an outage"; fail=1; }
+file_body "$sites" /etc/systemd/user/podman.service.d/log-level.conf 2>/dev/null | grep -qxF 'Environment=LOGGING=--log-level=warn' \
+  || { echo "podman API service must log at warn, vitalsvg polling floods the journal at info"; fail=1; }
 grep -qF '"cc":"$http_cf_ipcountry"' <<<"$ngx_conf" \
   || { echo "nginx access log must record the Cloudflare country as cc, the traffic dashboard groups by it"; fail=1; }
 grep -qF '"scan":$scanner' <<<"$ngx_conf" \

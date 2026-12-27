@@ -197,6 +197,11 @@ storage:
       mode: 0444
       contents:
         local: files/allowed_signers
+    - path: /etc/systemd/user/podman.service.d/log-level.conf
+      contents:
+        inline: |
+          [Service]
+          Environment=LOGGING=--log-level=warn
     - path: /etc/systemd/user/podman-auto-update.timer.d/interval.conf
       contents:
         inline: |
