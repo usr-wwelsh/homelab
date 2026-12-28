@@ -397,8 +397,8 @@ vcq=$(file_body "$sites" /etc/containers/systemd/users/1001/vector.container 2>/
 for k in Pod=sites.pod DropCapability=ALL NoNewPrivileges=true ReadOnly=true GroupAdd=keep-groups Volume=/var/log/journal:/var/log/journal:ro Volume=/var/home/web/vector/vector.yaml:/etc/vector/vector.yaml:ro,Z Volume=/var/home/web/vector/secrets.json:/etc/vector/secrets.json:ro,Z Environment=PROCFS_ROOT=/host/proc Environment=SYSFS_ROOT=/host/sys Volume=/proc:/host/proc:ro Volume=/sys:/host/sys:ro Volume=/var/home/web/pve-root-ca.pem:/etc/vector/pve-ca.pem:ro; do
   grep -qxF "$k" <<<"$vcq" || { echo "vector.container must set $k"; fail=1; }
 done
-grep -qE '^Image=docker\.io/timberio/vector:[0-9.]+-debian@sha256:[0-9a-f]{64}$' <<<"$vcq" \
-  || { echo "vector must be the debian variant, the journald source needs journalctl, pinned by version and digest"; fail=1; }
+grep -qE '^Image=ghcr\.io/usr-wwelsh/sites-vector@sha256:[0-9a-f]{64}$' <<<"$vcq" \
+  || { echo "vector must run the patched ghcr image pinned by digest"; fail=1; }
 grep -q '^Volume=.*:/var/log/journal' <<<"$vcq" && ! grep -qx 'Volume=/var/log/journal:/var/log/journal:ro' <<<"$vcq" \
   && { echo "the journal must be mounted read-only"; fail=1; }
 jq -e '.passwd.users[] | select(.name == "web" and (.groups // [] | index("systemd-journal")))' <<<"$sites" >/dev/null \

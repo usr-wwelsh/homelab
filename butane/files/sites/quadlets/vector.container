@@ -3,7 +3,7 @@ Description=Vector log shipper
 After=openobserve.service
 
 [Container]
-Image=docker.io/timberio/vector:0.64.0-debian@sha256:7082f74b3b403057f75fdde4233a61e91c665b3c94106cd1792b86c2a5042a63
+Image=ghcr.io/usr-wwelsh/sites-vector@sha256:27b1c784ef236f2ae6efa2ec52ad73050a3ca17a441f158f9ab8d14e09593382
 Pod=sites.pod
 ContainerName=vector
 Exec=--config /etc/vector/vector.yaml
