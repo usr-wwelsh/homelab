@@ -50,6 +50,7 @@ jobs:
       matrix:
         image: ${{ fromJSON(needs.images.outputs.matrix) }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: anchore/sbom-action@e22c389904149dbc22b58101806040fa8d37a610
         with:
           image: ${{ matrix.image }}
@@ -66,7 +67,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [nginx, navidrome]
+        image: [nginx, navidrome, vector]
     permissions:
       contents: read
       packages: write

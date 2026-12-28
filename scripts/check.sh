@@ -127,8 +127,8 @@ if [ -f "$df" ]; then
 fi
 grep -qF 'images/${{ matrix.image }}' .github/workflows/ci.yml \
   || { echo "CI must build the patched images from images/<name>"; fail=1; }
-grep -qE 'image: \[nginx, navidrome\]' .github/workflows/ci.yml \
-  || { echo "CI must build and scan both the nginx and navidrome images"; fail=1; }
+grep -qE 'image: \[nginx, navidrome, vector\]' .github/workflows/ci.yml \
+  || { echo "CI must build and scan the nginx, navidrome and vector images"; fail=1; }
 
 nd=images/navidrome/Dockerfile
 [ -f "$nd" ] || { echo "patched navidrome image needs $nd"; fail=1; }
@@ -137,6 +137,15 @@ if [ -f "$nd" ]; then
     || { echo "navidrome image base must be digest-pinned"; fail=1; }
   grep -q 'apk upgrade --no-cache' "$nd" \
     || { echo "navidrome image must apply Alpine security updates"; fail=1; }
+fi
+
+vd=images/vector/Dockerfile
+[ -f "$vd" ] || { echo "patched vector image needs $vd"; fail=1; }
+if [ -f "$vd" ]; then
+  grep -qE '^FROM docker\.io/timberio/vector:[0-9.]+-debian@sha256:[0-9a-f]{64}$' "$vd" \
+    || { echo "vector image base must be the digest-pinned debian variant"; fail=1; }
+  grep -q 'apt-get upgrade -y' "$vd" \
+    || { echo "vector image must apply Debian security updates"; fail=1; }
 fi
 
 has_file "$sites" /etc/sysctl.d/90-unprivileged-ports.conf \
@@ -317,6 +326,8 @@ if [[ -f .grype.yaml ]]; then
     || { echo "every grype ignore must be scoped to the python binary, nothing else"; fail=1; }
   grep -q 'vulnerability: CVE-' .grype.yaml || { echo ".grype.yaml must list the python CVEs with no released fix"; fail=1; }
 fi
+sed -n '/^  scan:/,/^  built-images:/p' .github/workflows/ci.yml | grep -q 'actions/checkout@' \
+  || { echo "the scan job must check out the repo, grype reads .grype.yaml from it"; fail=1; }
 grep -qE "^\s+- cron: '[0-9*/, ]+'" .github/workflows/ci.yml \
   || { echo "CI must rescan on a schedule so image rot shows up without a push"; fail=1; }
 grep -q "severity-cutoff: \${{ github.event_name == 'schedule' && 'medium' || 'critical' }}" .github/workflows/ci.yml \

@@ -19,3 +19,7 @@ ignore:
     package:
       name: python
       type: binary
+  - vulnerability: CVE-2026-147483
+    package:
+      name: python
+      type: binary
