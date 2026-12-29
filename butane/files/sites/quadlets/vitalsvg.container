@@ -11,6 +11,7 @@ Volume=vitalsvg-data:/data
 Volume=podproxy-run:/run/proxy:ro
 Volume=/var/home/web/pve-root-ca.pem:/etc/pve-ca.pem:ro,Z
 Environment=VITALSVG_PORT=9100
+Environment=VITALSVG_POLL_INTERVAL=2m
 Environment=VITALSVG_DATA_DIR=/data
 Environment=VITALSVG_DOCKER_ENABLED=true
 Environment=VITALSVG_DOCKER_SOURCE=podman

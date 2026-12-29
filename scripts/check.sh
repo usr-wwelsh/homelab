@@ -112,6 +112,8 @@ grep -qE 'listen (0\.0\.0\.0:|\*:)?9199' <<<"$ngx_conf" \
   && { echo "the health listener must bind 127.0.0.1 only, never the pod's published address"; fail=1; }
 grep -q '^HealthCmd=wget -qO- http://127.0.0.1:9199/healthz -T 2 || exit 1$' <<<"$nginx_q" \
   || { echo "nginx health check must hit its own loopback /healthz, a bare 127.0.0.1:8080 request is dropped by the 444 catch-all and can never pass"; fail=1; }
+grep -qxF 'HealthInterval=5m' <<<"$nginx_q" \
+  || { echo "nginx health check must run every 5m, each run is audited and logged"; fail=1; }
 grep -qE '^PublishPort=9199' <<<"$(file_body "$sites" /etc/containers/systemd/users/1001/sites.pod)" \
   && { echo "the health port must never be published"; fail=1; }
 
@@ -154,6 +156,8 @@ file_body "$sites" /etc/containers/systemd/users/1001/sites.pod | grep -q '^Publ
   || { echo "sites pod must publish 8080:8080"; fail=1; }
 
 vq=$(file_body "$sites" /etc/containers/systemd/users/1001/vitalsvg.container)
+grep -qxF 'Environment=VITALSVG_POLL_INTERVAL=2m' <<<"$vq" \
+  || { echo "vitalsvg must poll every 2m, the 30s default floods the journal and audit log"; fail=1; }
 grep -q '^Environment=SSL_CERT_FILE=/etc/pve-ca.pem$' <<<"$vq" \
   || { echo "vitalsvg must verify Proxmox TLS against the pinned CA"; fail=1; }
 grep -q '^Volume=/var/home/web/pve-root-ca.pem:/etc/pve-ca.pem:ro,Z$' <<<"$vq" \
