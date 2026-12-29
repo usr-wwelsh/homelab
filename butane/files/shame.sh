@@ -16,7 +16,9 @@ now=${SHAME_NOW:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}
 rows=$(jq -R -c --arg hosts "$hosts" '
   def kind:
     if test("wp-|wordpress"; "i") then "wordpress"
-    elif test("\\.env|\\.git|credential|secret|\\.aws|tfstate|\\.ssh|id_rsa|shadow|\\.htpasswd|\\.bak|\\.sql|\\.log$|\\.ya?ml$|\\.json$"; "i") then "secrets"
+    elif test("\\.map$"; "i") then "source maps"
+    elif test("^/(api/(auth/)?|app/)?(config|env|env-config|runtime-config|appsettings)\\.(json|js)$"; "i") then "config probes"
+    elif test("\\.env|\\.git|credential|secret|\\.aws|tfstate|\\.ssh|netrc|\\.kube|actuator/env|id_rsa|shadow|\\.htpasswd|\\.bak|\\.sql|\\.log$|\\.ya?ml$|\\.json$"; "i") then "secrets"
     elif test("phpmyadmin|admin|manager|console|login"; "i") then "admin panels"
     elif test("\\.(php|asp|aspx|jsp|cgi)$"; "i") then "php/asp/jsp/cgi"
     else "other" end;
